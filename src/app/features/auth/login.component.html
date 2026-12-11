@@ -4,7 +4,7 @@
       <div class="brand-badge">
         <mat-icon>receipt_long</mat-icon>
       </div>
-      <mat-card-title>Apex ERP System</mat-card-title>
+      <mat-card-title>SS ERP System</mat-card-title>
       <mat-card-subtitle>Inventory Management & GST Billing</mat-card-subtitle>
     </mat-card-header>
 
@@ -12,7 +12,7 @@
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Username or Email</mat-label>
-          <input matInput formControlName="usernameOrEmail" placeholder="admin or admin@apextechnologies.in" autocomplete="username">
+          <input matInput formControlName="usernameOrEmail" placeholder="admin or admin@SStechnologies.in" autocomplete="username">
           <mat-icon matPrefix>person</mat-icon>
           @if (loginForm.get('usernameOrEmail')?.hasError('required') && loginForm.get('usernameOrEmail')?.touched) {
             <mat-error>Username or Email is required</mat-error>

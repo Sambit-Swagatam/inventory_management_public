@@ -66,10 +66,10 @@
           <!-- Company and Invoice Details Grid -->
           <div class="invoice-header-grid">
             <div class="company-col">
-              <h3>{{ company()?.legalName || 'Apex Technologies Private Limited' }}</h3>
+              <h3>{{ company()?.legalName || 'SS Technologies Private Limited' }}</h3>
               <p>{{ company()?.addressLine1 || 'Plot No. 42, Tech Park' }}, {{ company()?.city || 'Bhubaneswar' }}, {{ company()?.stateName || 'Odisha' }} - {{ company()?.pincode || '751001' }}</p>
               <p><strong>GSTIN:</strong> {{ company()?.gstin || '21AABCA1234F1Z5' }} | <strong>State Code:</strong> {{ company()?.stateCode || '21' }}</p>
-              <p><strong>Email:</strong> {{ company()?.email || 'accounts@apextechnologies.in' }} | <strong>Phone:</strong> {{ company()?.phone || '+91 9876543210' }}</p>
+              <p><strong>Email:</strong> {{ company()?.email || 'accounts@SStechnologies.in' }} | <strong>Phone:</strong> {{ company()?.phone || '+91 9876543210' }}</p>
             </div>
 
             <div class="invoice-meta-col">
@@ -256,7 +256,7 @@
               </table>
 
               <div class="signature-box">
-                <p>For {{ company()?.legalName || 'Apex Technologies Private Limited' }}</p>
+                <p>For {{ company()?.legalName || 'SS Technologies Private Limited' }}</p>
                 <div class="sign-line">Authorized Signatory</div>
               </div>
             </div>
@@ -271,7 +271,7 @@
       <div class="thermal-wrapper" [class.hidden-on-screen]="printMode() !== 'thermal'">
         <div class="thermal-receipt">
           <!-- Store Header -->
-          <div class="th-center th-bold th-store">{{ company()?.legalName || 'APEX TECHNOLOGIES PVT LTD' }}</div>
+          <div class="th-center th-bold th-store">{{ company()?.legalName || 'SS TECHNOLOGIES PVT LTD' }}</div>
           <div class="th-center th-small">{{ company()?.addressLine1 || 'Plot 42, Tech Park, Andheri East' }}</div>
           <div class="th-center th-small">{{ company()?.city || 'Bhubaneswar' }} - {{ company()?.pincode || '751001' }}</div>
           <div class="th-center th-small">GSTIN: {{ company()?.gstin || '27AABCA1234F1Z5' }}</div>
