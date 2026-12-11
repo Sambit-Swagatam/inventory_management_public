@@ -1,0 +1,253 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Executive Operations Dashboard</h1>
+      <p>Real-time telemetry, statutory compliance & inventory valuation</p>
+    </div>
+    <div class="action-buttons">
+      <button mat-flat-button color="primary" routerLink="/sales/create">
+        <mat-icon>add</mat-icon>
+        Create GST Invoice
+      </button>
+    </div>
+  </div>
+
+  @if (isLoading()) {
+    <div class="loading-container">
+      <mat-spinner diameter="40"></mat-spinner>
+      <p>Aggregating database analytics...</p>
+    </div>
+  } @else {
+    @if (metrics(); as data) {
+      @if (data.isSalesOperator) {
+        <!-- Sales Operator Dedicated Dashboard -->
+        <div class="metrics-grid">
+          <mat-card class="stat-card">
+            <div class="stat-icon-wrapper sales-bg">
+              <mat-icon>receipt</mat-icon>
+            </div>
+            <div class="stat-details">
+              <span class="stat-label">Invoices Created (You)</span>
+              <h2 class="stat-value">{{ data.totalInvoicesCreated || 0 }}</h2>
+              <span class="stat-subtext">Your total sales bills</span>
+            </div>
+          </mat-card>
+
+          <mat-card class="stat-card">
+            <div class="stat-icon-wrapper sales-bg">
+              <mat-icon>trending_up</mat-icon>
+            </div>
+            <div class="stat-details">
+              <span class="stat-label">Today's Sales</span>
+              <h2 class="stat-value">{{ data.todaySales | inrCurrency }}</h2>
+              <span class="stat-subtext">Finalized today</span>
+            </div>
+          </mat-card>
+
+          <mat-card class="stat-card">
+            <div class="stat-icon-wrapper outstanding-bg">
+              <mat-icon>calendar_month</mat-icon>
+            </div>
+            <div class="stat-details">
+              <span class="stat-label">Monthly Sales</span>
+              <h2 class="stat-value">{{ data.monthlySales | inrCurrency }}</h2>
+              <span class="stat-subtext">Current month total</span>
+            </div>
+          </mat-card>
+
+          <mat-card class="stat-card">
+            <div class="stat-icon-wrapper inventory-bg">
+              <mat-icon>request_quote</mat-icon>
+            </div>
+            <div class="stat-details">
+              <span class="stat-label">Monthly GST Collected</span>
+              <h2 class="stat-value">{{ (data.monthlyGst || '0.00') | inrCurrency }}</h2>
+              <span class="stat-subtext">Today GST: {{ (data.todayGst || '0.00') | inrCurrency }}</span>
+            </div>
+          </mat-card>
+        </div>
+
+        <mat-card class="table-card" style="margin-top: 1.5rem;">
+          <div class="card-header-flex">
+            <h3>Your Recent Invoices</h3>
+            <a mat-button color="primary" routerLink="/sales/invoices">View All</a>
+          </div>
+          <table mat-table [dataSource]="data.recentInvoices">
+            <ng-container matColumnDef="invoiceNumber">
+              <th mat-header-cell *matHeaderCellDef>Invoice #</th>
+              <td mat-cell *matCellDef="let inv"><strong>{{ inv.invoiceNumber }}</strong></td>
+            </ng-container>
+            <ng-container matColumnDef="customer">
+              <th mat-header-cell *matHeaderCellDef>Customer</th>
+              <td mat-cell *matCellDef="let inv">{{ inv.customerNameSnapshot }}</td>
+            </ng-container>
+            <ng-container matColumnDef="total">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">Amount</th>
+              <td mat-cell *matCellDef="let inv" class="currency-cell">{{ inv.grandTotal | inrCurrency }}</td>
+            </ng-container>
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef>Status</th>
+              <td mat-cell *matCellDef="let inv">
+                <span class="badge" [ngClass]="{
+                  'badge-success': inv.status === 'FINALIZED',
+                  'badge-warning': inv.status === 'DRAFT',
+                  'badge-danger': inv.status === 'CANCELLED'
+                }">{{ inv.status }}</span>
+              </td>
+            </ng-container>
+            <tr mat-header-row *matHeaderRowDef="['invoiceNumber', 'customer', 'total', 'status']"></tr>
+            <tr mat-row *matRowDef="let row; columns: ['invoiceNumber', 'customer', 'total', 'status'];"></tr>
+          </table>
+        </mat-card>
+      } @else {
+    <!-- Metric KPI Cards Grid -->
+    <div class="metrics-grid">
+      <!-- Today's Sales -->
+      <mat-card class="stat-card">
+        <div class="stat-icon-wrapper sales-bg">
+          <mat-icon>trending_up</mat-icon>
+        </div>
+        <div class="stat-details">
+          <span class="stat-label">Today's Sales</span>
+          <h2 class="stat-value">{{ data.todaySales | inrCurrency }}</h2>
+          <span class="stat-subtext">Monthly: {{ data.monthlySales | inrCurrency }}</span>
+        </div>
+      </mat-card>
+
+      <!-- Inventory Valuation -->
+      <mat-card class="stat-card">
+        <div class="stat-icon-wrapper inventory-bg">
+          <mat-icon>inventory_2</mat-icon>
+        </div>
+        <div class="stat-details">
+          <span class="stat-label">Inventory Valuation</span>
+          <h2 class="stat-value">{{ data.totalInventoryValuation | inrCurrency }}</h2>
+          <span class="stat-subtext">{{ data.totalStockQuantity }} units in stock</span>
+        </div>
+      </mat-card>
+
+      <!-- Outstanding Receivables -->
+      <mat-card class="stat-card">
+        <div class="stat-icon-wrapper outstanding-bg">
+          <mat-icon>account_balance_wallet</mat-icon>
+        </div>
+        <div class="stat-details">
+          <span class="stat-label">Customer Receivables</span>
+          <h2 class="stat-value">{{ data.totalOutstandingPayments | inrCurrency }}</h2>
+          <span class="stat-subtext">Total Customers: {{ data.totalCustomers }}</span>
+        </div>
+      </mat-card>
+
+      <!-- Total Purchases -->
+      <mat-card class="stat-card">
+        <div class="stat-icon-wrapper purchase-bg">
+          <mat-icon>shopping_cart</mat-icon>
+        </div>
+        <div class="stat-details">
+          <span class="stat-label">Total Procurement</span>
+          <h2 class="stat-value">{{ data.totalPurchaseAmount | inrCurrency }}</h2>
+          <span class="stat-subtext">Total Suppliers: {{ data.totalSuppliers }}</span>
+        </div>
+      </mat-card>
+    </div>
+
+    <!-- Secondary Stats Strip -->
+    <div class="secondary-stats-strip">
+      <div class="mini-stat">
+        <span class="mini-label">Active Products</span>
+        <span class="mini-value">{{ data.totalProducts }} across {{ data.totalCategories }} categories</span>
+      </div>
+      <div class="mini-stat warning">
+        <span class="mini-label">Low Stock Alerts</span>
+        <span class="mini-value">{{ data.lowStockProducts }} products below minimum threshold</span>
+      </div>
+      <div class="mini-stat danger">
+        <span class="mini-label">Out of Stock</span>
+        <span class="mini-value">{{ data.outOfStockProducts }} products depleted</span>
+      </div>
+    </div>
+
+    <!-- Recent Invoices & Stock Movements Grid -->
+    <div class="tables-grid">
+      <!-- Recent Invoices -->
+      <mat-card class="table-card">
+        <div class="card-header-flex">
+          <h3>Recent Finalized Invoices</h3>
+          <a mat-button color="primary" routerLink="/sales/invoices">View All</a>
+        </div>
+        <table mat-table [dataSource]="data.recentInvoices">
+          <ng-container matColumnDef="invoiceNumber">
+            <th mat-header-cell *matHeaderCellDef>Invoice #</th>
+            <td mat-cell *matCellDef="let inv"><strong>{{ inv.invoiceNumber }}</strong></td>
+          </ng-container>
+
+          <ng-container matColumnDef="customer">
+            <th mat-header-cell *matHeaderCellDef>Customer</th>
+            <td mat-cell *matCellDef="let inv">{{ inv.customerNameSnapshot }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="total">
+            <th mat-header-cell *matHeaderCellDef class="currency-cell">Amount</th>
+            <td mat-cell *matCellDef="let inv" class="currency-cell">{{ inv.grandTotal | inrCurrency }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let inv">
+              <span class="badge" [ngClass]="{
+                'badge-success': inv.status === 'FINALIZED',
+                'badge-warning': inv.status === 'DRAFT',
+                'badge-danger': inv.status === 'CANCELLED'
+              }">{{ inv.status }}</span>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="['invoiceNumber', 'customer', 'total', 'status']"></tr>
+          <tr mat-row *matRowDef="let row; columns: ['invoiceNumber', 'customer', 'total', 'status'];"></tr>
+        </table>
+      </mat-card>
+
+      <!-- Recent Stock Movements -->
+      <mat-card class="table-card">
+        <div class="card-header-flex">
+          <h3>Recent Stock Movements</h3>
+          <a mat-button color="primary" routerLink="/inventory/ledger">View Ledger</a>
+        </div>
+        <table mat-table [dataSource]="data.recentStockMovements">
+          <ng-container matColumnDef="product">
+            <th mat-header-cell *matHeaderCellDef>Product</th>
+            <td mat-cell *matCellDef="let sm">{{ sm.product?.name }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="type">
+            <th mat-header-cell *matHeaderCellDef>Movement</th>
+            <td mat-cell *matCellDef="let sm">
+              <span class="badge badge-info">{{ sm.movementType }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="qty">
+            <th mat-header-cell *matHeaderCellDef class="currency-cell">Quantity</th>
+            <td mat-cell *matCellDef="let sm" class="currency-cell">
+              @if (sm.movementType.includes('OUTWARD')) {
+                <span class="text-danger">-{{ sm.quantity }}</span>
+              } @else {
+                <span class="text-success">+{{ sm.quantity }}</span>
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="time">
+            <th mat-header-cell *matHeaderCellDef>Time</th>
+            <td mat-cell *matCellDef="let sm">{{ sm.createdAt | date:'shortTime' }}</td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="['product', 'type', 'qty', 'time']"></tr>
+          <tr mat-row *matRowDef="let row; columns: ['product', 'type', 'qty', 'time'];"></tr>
+        </table>
+      </mat-card>
+    </div>
+      }
+    }
+  }
+</div>

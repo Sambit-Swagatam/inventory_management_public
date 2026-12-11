@@ -1,0 +1,59 @@
+.page-container {
+  padding: 1.5rem;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+  h1 { margin: 0; font-size: 1.5rem; font-weight: 700; color: #0f172a; }
+  p { margin: 0.25rem 0 0; color: #64748b; font-size: 0.875rem; }
+}
+.content-card {
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.audit-table { width: 100%; }
+.text-center { text-align: center; }
+.font-mono { font-family: monospace; }
+.font-bold { font-weight: 700; }
+.text-muted { color: #64748b; font-size: 0.75rem; }
+.block { display: block; }
+.json-cell {
+  max-width: 380px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+  color: #334155;
+}
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  &.badge-create { background: #dcfce7; color: #15803d; }
+  &.badge-update { background: #e0f2fe; color: #0369a1; }
+  &.badge-delete { background: #fee2e2; color: #b91c1c; }
+  &.badge-login { background: #fef3c7; color: #b45309; }
+}
+.loading-state, .empty-state {
+  padding: 3rem;
+  text-align: center;
+  color: #64748b;
+  mat-icon { font-size: 40px; width: 40px; height: 40px; color: #cbd5e1; }
+  p { margin-top: 0.5rem; }
+}
+.pagination-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid #e2e8f0;
+  font-size: 0.875rem;
+  color: #64748b;
+}

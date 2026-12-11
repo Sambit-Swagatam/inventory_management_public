@@ -1,0 +1,413 @@
+<div class="page-container" [class.thermal-active]="printMode() === 'thermal'" [class.a4-active]="printMode() === 'a4'">
+  <!-- Toolbar & Actions (Hidden during browser printing) -->
+  <div class="page-header no-print">
+    <div>
+      <h1>Invoice #{{ invoice()?.invoiceNumber || 'Loading...' }}</h1>
+      <p>Customer Bill & Statutory Invoicing Hub</p>
+    </div>
+    <div class="actions">
+      <button mat-stroked-button routerLink="/sales/invoices">
+        <mat-icon>arrow_back</mat-icon>
+        Back to List
+      </button>
+
+      <!-- Format Preview Switcher -->
+      <div class="format-switcher">
+        <button
+          mat-button
+          type="button"
+          [class.active-format]="printMode() === 'a4'"
+          (click)="setFormat('a4')"
+        >
+          <mat-icon>description</mat-icon>
+          Standard A4 Paper
+        </button>
+        <button
+          mat-button
+          type="button"
+          [class.active-format]="printMode() === 'thermal'"
+          (click)="setFormat('thermal')"
+        >
+          <mat-icon>receipt</mat-icon>
+          Thermal POS Slip (80mm)
+        </button>
+      </div>
+
+      <!-- Direct Print Buttons -->
+      <button mat-flat-button color="primary" type="button" (click)="printA4()">
+        <mat-icon>print</mat-icon>
+        Print A4 Bill
+      </button>
+      <button mat-flat-button color="accent" type="button" (click)="printThermal()">
+        <mat-icon>receipt_long</mat-icon>
+        Print Thermal Slip
+      </button>
+    </div>
+  </div>
+
+  @if (isLoading()) {
+    <div class="loading-box">
+      <mat-spinner diameter="40"></mat-spinner>
+    </div>
+  } @else {
+    @if (invoice(); as inv) {
+
+      <!-- ======================================================== -->
+      <!-- 1. STANDARD A4 GST TAX INVOICE FORMAT                    -->
+      <!-- ======================================================== -->
+      <div class="a4-wrapper" [class.hidden-on-screen]="printMode() !== 'a4'">
+        <mat-card class="invoice-paper">
+          <!-- Tax Invoice Title Header -->
+          <div class="invoice-title-bar">
+            <h2>TAX INVOICE</h2>
+            <span class="subtext">(Issued under Section 31 of CGST Act, 2017 & Indian GST Rules)</span>
+          </div>
+
+          <!-- Company and Invoice Details Grid -->
+          <div class="invoice-header-grid">
+            <div class="company-col">
+              <h3>{{ company()?.legalName || 'Apex Technologies Private Limited' }}</h3>
+              <p>{{ company()?.addressLine1 || 'Plot No. 42, Tech Park' }}, {{ company()?.city || 'Bhubaneswar' }}, {{ company()?.stateName || 'Odisha' }} - {{ company()?.pincode || '751001' }}</p>
+              <p><strong>GSTIN:</strong> {{ company()?.gstin || '21AABCA1234F1Z5' }} | <strong>State Code:</strong> {{ company()?.stateCode || '21' }}</p>
+              <p><strong>Email:</strong> {{ company()?.email || 'accounts@apextechnologies.in' }} | <strong>Phone:</strong> {{ company()?.phone || '+91 9876543210' }}</p>
+            </div>
+
+            <div class="invoice-meta-col">
+              <table class="meta-table">
+                <tr>
+                  <td><strong>Invoice No:</strong></td>
+                  <td><strong class="highlight-no">{{ inv.invoiceNumber }}</strong></td>
+                </tr>
+                <tr>
+                  <td><strong>Invoice Date:</strong></td>
+                  <td>{{ inv.invoiceDate | date:'dd-MMM-yyyy' }}</td>
+                </tr>
+                <tr>
+                  <td><strong>Due Date:</strong></td>
+                  <td>{{ inv.dueDate | date:'dd-MMM-yyyy' }}</td>
+                </tr>
+                <tr>
+                  <td><strong>Supply Type:</strong></td>
+                  <td>{{ inv.supplyType }}</td>
+                </tr>
+                <tr>
+                  <td><strong>Place of Supply:</strong></td>
+                  <td>{{ inv.placeOfSupplyStateCode }} - {{ inv.placeOfSupplyStateName }}</td>
+                </tr>
+                <tr>
+                  <td><strong>Payment Status:</strong></td>
+                  <td><span class="status-tag" [ngClass]="inv.paymentStatus">{{ inv.paymentStatus }}</span></td>
+                </tr>
+              </table>
+            </div>
+          </div>
+
+          <mat-divider></mat-divider>
+
+          <!-- Billed To & Shipped To Grid -->
+          <div class="parties-grid">
+            <div class="party-col">
+              <h4>BILLED TO (BUYER):</h4>
+              <p class="party-name">{{ inv.customerNameSnapshot }}</p>
+              <p>{{ inv.billingAddressSnapshot }}</p>
+              <p><strong>GSTIN:</strong> {{ inv.customerGstinSnapshot || 'URP (Unregistered Person)' }}</p>
+              <p><strong>Place of Supply:</strong> {{ inv.placeOfSupplyStateName }} ({{ inv.placeOfSupplyStateCode }})</p>
+            </div>
+
+            <div class="party-col">
+              <h4>SHIPPED TO (CONSIGNEE):</h4>
+              <p class="party-name">{{ inv.customerNameSnapshot }}</p>
+              <p>{{ inv.shippingAddressSnapshot || inv.billingAddressSnapshot }}</p>
+              <p><strong>Contact:</strong> {{ inv.customer?.mobile || '-' }}</p>
+            </div>
+          </div>
+
+          <!-- Line Items Table -->
+          <table class="print-table">
+            <thead>
+              <tr>
+                <th style="width: 35px; text-align: center;">#</th>
+                <th style="text-align: left;">Item Description</th>
+                <th style="width: 80px; text-align: center;">HSN</th>
+                <th style="width: 55px; text-align: center;">Qty</th>
+                <th style="width: 55px; text-align: center;">Unit</th>
+                <th style="width: 85px; text-align: right;">Rate (₹)</th>
+                <th style="width: 75px; text-align: right;">Disc (₹)</th>
+                <th style="width: 95px; text-align: right;">Taxable (₹)</th>
+                <th style="width: 55px; text-align: center;">GST %</th>
+                <th style="width: 95px; text-align: right;">Tax (₹)</th>
+                <th style="width: 105px; text-align: right;">Total (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of inv.items; track item.id; let i = $index) {
+                <tr>
+                  <td style="text-align: center;">{{ i + 1 }}</td>
+                  <td style="text-align: left;">
+                    <strong>{{ item.productNameSnapshot }}</strong>
+                    <div class="sku-sub">{{ item.skuSnapshot }}</div>
+                  </td>
+                  <td style="text-align: center;">{{ item.hsnCodeSnapshot }}</td>
+                  <td style="text-align: center;">{{ item.quantity }}</td>
+                  <td style="text-align: center;">{{ item.unitNameSnapshot }}</td>
+                  <td style="text-align: right;">{{ item.unitPrice | inrCurrency }}</td>
+                  <td style="text-align: right;">{{ item.discountAmount | inrCurrency }}</td>
+                  <td style="text-align: right;" class="font-mono">{{ item.taxableAmount | inrCurrency }}</td>
+                  <td style="text-align: center;">{{ item.gstRate }}%</td>
+                  <td style="text-align: right;" class="font-mono">{{ item.taxAmount | inrCurrency }}</td>
+                  <td style="text-align: right;" class="font-mono font-bold">{{ item.totalAmount | inrCurrency }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+
+          <!-- Tax Summary & Grand Total Split -->
+          <div class="invoice-bottom-grid">
+            <div class="tax-summary-box">
+              <h4>Statutory GST Tax Summary</h4>
+              <table class="tax-summary-table">
+                <thead>
+                  <tr>
+                    <th>Tax Rate</th>
+                    <th style="text-align: right;">Taxable Val</th>
+                    @if (inv.supplyType === 'INTRA_STATE') {
+                      <th style="text-align: right;">CGST</th>
+                      <th style="text-align: right;">SGST</th>
+                    } @else {
+                      <th style="text-align: right;">IGST</th>
+                    }
+                    <th style="text-align: right;">Total Tax</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (ts of inv.taxSummaries; track ts.id) {
+                    <tr>
+                      <td>{{ ts.gstRate }}%</td>
+                      <td style="text-align: right;">{{ ts.taxableAmount | inrCurrency }}</td>
+                      @if (inv.supplyType === 'INTRA_STATE') {
+                        <td style="text-align: right;">{{ ts.cgstAmount | inrCurrency }}</td>
+                        <td style="text-align: right;">{{ ts.sgstAmount | inrCurrency }}</td>
+                      } @else {
+                        <td style="text-align: right;">{{ ts.igstAmount | inrCurrency }}</td>
+                      }
+                      <td style="text-align: right;" class="font-bold">{{ ts.totalTaxAmount | inrCurrency }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+
+              <!-- Bank Details Box -->
+              <div class="bank-details-box">
+                <strong>Bank & Payment Details for Remittance:</strong>
+                <div class="bank-grid">
+                  <div><strong>Bank:</strong> {{ company()?.bankName || 'State Bank of India' }}</div>
+                  <div><strong>A/C No:</strong> {{ company()?.bankAccountNo || '123456789012' }}</div>
+                  <div><strong>IFSC:</strong> {{ company()?.bankIfsc || 'SBIN0001234' }}</div>
+                  <div><strong>Branch:</strong> {{ company()?.bankBranch || 'Andheri East, Mumbai' }}</div>
+                  @if (company()?.upiId) {
+                    <div><strong>UPI ID:</strong> {{ company()?.upiId }}</div>
+                  }
+                </div>
+              </div>
+
+              <div class="terms-box">
+                <strong>Terms & Conditions:</strong>
+                <p>{{ inv.termsAndConditions || 'Goods once sold are subject to standard warranty. Interest @ 18% p.a. charged on overdue invoices.' }}</p>
+              </div>
+            </div>
+
+            <div class="totals-breakdown-box">
+              <table class="totals-table">
+                <tr>
+                  <td>Total Taxable Value:</td>
+                  <td style="text-align: right;">{{ inv.totalTaxableAmount | inrCurrency }}</td>
+                </tr>
+                @if (inv.supplyType === 'INTRA_STATE') {
+                  <tr>
+                    <td>Total CGST:</td>
+                    <td style="text-align: right;">{{ inv.totalCgstAmount | inrCurrency }}</td>
+                  </tr>
+                  <tr>
+                    <td>Total SGST:</td>
+                    <td style="text-align: right;">{{ inv.totalSgstAmount | inrCurrency }}</td>
+                  </tr>
+                } @else if (inv.supplyType === 'INTER_STATE') {
+                  <tr>
+                    <td>Total IGST:</td>
+                    <td style="text-align: right;">{{ inv.totalIgstAmount | inrCurrency }}</td>
+                  </tr>
+                }
+                <tr>
+                  <td>Round Off:</td>
+                  <td style="text-align: right;">{{ inv.roundOffAmount | inrCurrency }}</td>
+                </tr>
+                <tr class="grand-total-row">
+                  <td>Invoice Total:</td>
+                  <td style="text-align: right;" class="font-bold">{{ inv.grandTotal | inrCurrency }}</td>
+                </tr>
+                <tr>
+                  <td>Amount Paid:</td>
+                  <td style="text-align: right;">{{ inv.paidAmount | inrCurrency }}</td>
+                </tr>
+                <tr class="balance-row">
+                  <td>Balance Due:</td>
+                  <td style="text-align: right;" class="font-bold text-danger">{{ inv.outstandingAmount | inrCurrency }}</td>
+                </tr>
+              </table>
+
+              <div class="signature-box">
+                <p>For {{ company()?.legalName || 'Apex Technologies Private Limited' }}</p>
+                <div class="sign-line">Authorized Signatory</div>
+              </div>
+            </div>
+          </div>
+        </mat-card>
+      </div>
+
+
+      <!-- ======================================================== -->
+      <!-- 2. THERMAL POS SLIP FORMAT (80mm / 3-INCH ROLL PAPER)     -->
+      <!-- ======================================================== -->
+      <div class="thermal-wrapper" [class.hidden-on-screen]="printMode() !== 'thermal'">
+        <div class="thermal-receipt">
+          <!-- Store Header -->
+          <div class="th-center th-bold th-store">{{ company()?.legalName || 'APEX TECHNOLOGIES PVT LTD' }}</div>
+          <div class="th-center th-small">{{ company()?.addressLine1 || 'Plot 42, Tech Park, Andheri East' }}</div>
+          <div class="th-center th-small">{{ company()?.city || 'Bhubaneswar' }} - {{ company()?.pincode || '751001' }}</div>
+          <div class="th-center th-small">GSTIN: {{ company()?.gstin || '27AABCA1234F1Z5' }}</div>
+          <div class="th-center th-small">Ph: {{ company()?.phone || '+91 9876543210' }}</div>
+
+          <div class="th-divider">================================================</div>
+          <div class="th-center th-bold th-title">*** RETAIL CASH BILL / TAX INVOICE ***</div>
+          <div class="th-divider">================================================</div>
+
+          <!-- Bill Metadata -->
+          <div class="th-row">
+            <span>Bill No: {{ inv.invoiceNumber }}</span>
+            <span>Date: {{ inv.invoiceDate | date:'dd/MM/yyyy' }}</span>
+          </div>
+          <div class="th-row">
+            <span>Cashier: {{ inv.createdByUser?.fullName || 'Counter 01' }}</span>
+            <span>Pos: {{ inv.placeOfSupplyStateCode }}</span>
+          </div>
+          <div class="th-row">
+            <span>Cust: {{ inv.customerNameSnapshot }}</span>
+            <span>{{ inv.customer?.mobile ? 'Ph: ' + inv.customer.mobile : '' }}</span>
+          </div>
+          @if (inv.customerGstinSnapshot) {
+            <div class="th-row">
+              <span>Cust GSTIN: {{ inv.customerGstinSnapshot }}</span>
+            </div>
+          }
+
+          <div class="th-divider">------------------------------------------------</div>
+
+          <!-- Items Table Header -->
+          <div class="th-item-header">
+            <span class="th-col-name">ITEM / HSN</span>
+            <span class="th-col-qty">QTY</span>
+            <span class="th-col-rate">RATE</span>
+            <span class="th-col-amt">AMT</span>
+          </div>
+          <div class="th-divider">------------------------------------------------</div>
+
+          <!-- Item Rows -->
+          @for (item of inv.items; track item.id; let idx = $index) {
+            <div class="th-item-row">
+              <div class="th-name-line">{{ idx + 1 }}. {{ item.productNameSnapshot }}</div>
+              <div class="th-calc-line">
+                <span class="th-hsn">HSN:{{ item.hsnCodeSnapshot }}</span>
+                <span class="th-qty">{{ item.quantity }} {{ item.unitNameSnapshot }}</span>
+                <span class="th-rate">&#64; {{ item.unitPrice | number:'1.2-2' }}</span>
+                <span class="th-amt">{{ item.totalAmount | number:'1.2-2' }}</span>
+              </div>
+              @if (item.discountAmount > 0) {
+                <div class="th-disc-line">  Disc: -₹{{ item.discountAmount | number:'1.2-2' }} (GST {{ item.gstRate }}%)</div>
+              }
+            </div>
+          }
+
+          <div class="th-divider">------------------------------------------------</div>
+
+          <!-- Totals Breakdown -->
+          <div class="th-row">
+            <span>Total Items: {{ inv.items?.length }}</span>
+            <span>Total Qty: {{ getTotalQty() }}</span>
+          </div>
+          <div class="th-row">
+            <span>Taxable Subtotal:</span>
+            <span class="th-bold font-mono">₹{{ inv.totalTaxableAmount | number:'1.2-2' }}</span>
+          </div>
+          @if (inv.supplyType === 'INTRA_STATE') {
+            <div class="th-row">
+              <span>CGST:</span>
+              <span class="font-mono">₹{{ inv.totalCgstAmount | number:'1.2-2' }}</span>
+            </div>
+            <div class="th-row">
+              <span>SGST:</span>
+              <span class="font-mono">₹{{ inv.totalSgstAmount | number:'1.2-2' }}</span>
+            </div>
+          } @else {
+            <div class="th-row">
+              <span>IGST:</span>
+              <span class="font-mono">₹{{ inv.totalIgstAmount | number:'1.2-2' }}</span>
+            </div>
+          }
+          @if (inv.roundOffAmount !== '0.00' && inv.roundOffAmount !== 0) {
+            <div class="th-row">
+              <span>Round Off:</span>
+              <span class="font-mono">₹{{ inv.roundOffAmount | number:'1.2-2' }}</span>
+            </div>
+          }
+
+          <div class="th-divider">================================================</div>
+          <div class="th-row th-grand-total">
+            <span class="th-bold">NET PAYABLE:</span>
+            <span class="th-bold font-mono th-total-amt">₹{{ inv.grandTotal | number:'1.2-2' }}</span>
+          </div>
+          <div class="th-divider">================================================</div>
+
+          <div class="th-row">
+            <span>Paid Amount:</span>
+            <span class="font-mono">₹{{ inv.paidAmount | number:'1.2-2' }}</span>
+          </div>
+          <div class="th-row">
+            <span>Balance Due:</span>
+            <span class="th-bold font-mono">₹{{ inv.outstandingAmount | number:'1.2-2' }}</span>
+          </div>
+
+          <!-- GST Rate Summary -->
+          <div class="th-divider">------------------------------------------------</div>
+          <div class="th-center th-small th-bold">TAX BREAKUP SUMMARY</div>
+          <div class="th-divider">------------------------------------------------</div>
+          <div class="th-tax-grid">
+            <span>Rate</span>
+            <span>Taxable</span>
+            <span>Tax Amt</span>
+            <span>Total</span>
+          </div>
+          @for (ts of inv.taxSummaries; track ts.id) {
+            <div class="th-tax-grid th-small">
+              <span>{{ ts.gstRate }}%</span>
+              <span>{{ ts.taxableAmount | number:'1.2-2' }}</span>
+              <span>{{ ts.totalTaxAmount | number:'1.2-2' }}</span>
+              <span>{{ (ts.taxableAmount + ts.totalTaxAmount) | number:'1.2-2' }}</span>
+            </div>
+          }
+
+          <!-- Footer Note -->
+          <div class="th-divider">------------------------------------------------</div>
+          @if (company()?.upiId) {
+            <div class="th-center th-small">UPI Payment: {{ company()?.upiId }}</div>
+          }
+          <div class="th-center th-bold th-thankyou">THANK YOU! VISIT AGAIN!</div>
+          <div class="th-center th-footer-note">Goods once sold cannot be returned.</div>
+          <div class="th-center th-footer-note">Subject to {{ company()?.city || 'Bhubaneswar' }} Jurisdiction.</div>
+
+          <!-- Bottom Feed / Tear spacing -->
+          <div class="th-feed-space"></div>
+        </div>
+      </div>
+    }
+  }
+</div>

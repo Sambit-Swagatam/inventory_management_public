@@ -1,0 +1,120 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Statutory GST Reconciliation Reports</h1>
+      <p>GSTR-1 style tax breakdown grouped by rate and HSN-wise sales</p>
+    </div>
+    <div>
+      <button mat-stroked-button (click)="loadReports()">
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+    </div>
+  </div>
+
+  <mat-card class="content-card">
+    <mat-tab-group>
+      <!-- Tab 1: Rate-wise GST Summary -->
+      <mat-tab label="Rate-wise GST Summary">
+        <div class="tab-content">
+          <table mat-table [dataSource]="gstSummary()">
+            <ng-container matColumnDef="gstRate">
+              <th mat-header-cell *matHeaderCellDef>GST Rate</th>
+              <td mat-cell *matCellDef="let r">
+                <span class="tax-rate-pill">{{ r.gstRate }}%</span>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="supplyType">
+              <th mat-header-cell *matHeaderCellDef>Supply Type</th>
+              <td mat-cell *matCellDef="let r">
+                <span class="badge" [ngClass]="{
+                  'badge-info': r.supplyType === 'INTRA_STATE',
+                  'badge-neutral': r.supplyType === 'INTER_STATE'
+                }">{{ r.supplyType }}</span>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="taxable">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">Taxable Value (₹)</th>
+              <td mat-cell *matCellDef="let r" class="currency-cell font-mono">{{ r.taxableAmount | inrCurrency }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="cgst">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">CGST (₹)</th>
+              <td mat-cell *matCellDef="let r" class="currency-cell font-mono">{{ r.cgstAmount | inrCurrency }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="sgst">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">SGST (₹)</th>
+              <td mat-cell *matCellDef="let r" class="currency-cell font-mono">{{ r.sgstAmount | inrCurrency }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="igst">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">IGST (₹)</th>
+              <td mat-cell *matCellDef="let r" class="currency-cell font-mono">{{ r.igstAmount | inrCurrency }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="totalTax">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">Total Tax (₹)</th>
+              <td mat-cell *matCellDef="let r" class="currency-cell font-bold font-mono">{{ r.totalTaxAmount | inrCurrency }}</td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="gstColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: gstColumns;"></tr>
+          </table>
+        </div>
+      </mat-tab>
+
+      <!-- Tab 2: HSN-wise Sales -->
+      <mat-tab label="HSN-wise Summary">
+        <div class="tab-content">
+          <table mat-table [dataSource]="hsnSummary()">
+            <ng-container matColumnDef="hsn">
+              <th mat-header-cell *matHeaderCellDef>HSN Code</th>
+              <td mat-cell *matCellDef="let h"><strong>{{ h.hsnCode }}</strong></td>
+            </ng-container>
+
+            <ng-container matColumnDef="uom">
+              <th mat-header-cell *matHeaderCellDef>UOM</th>
+              <td mat-cell *matCellDef="let h">{{ h.uom }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="qty">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">Total Qty</th>
+              <td mat-cell *matCellDef="let h" class="currency-cell">{{ h.totalQuantity }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="taxable">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">Taxable Value (₹)</th>
+              <td mat-cell *matCellDef="let h" class="currency-cell font-mono">{{ h.totalTaxable | inrCurrency }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="cgst">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">CGST (₹)</th>
+              <td mat-cell *matCellDef="let h" class="currency-cell font-mono">{{ h.totalCgst | inrCurrency }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="sgst">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">SGST (₹)</th>
+              <td mat-cell *matCellDef="let h" class="currency-cell font-mono">{{ h.totalSgst | inrCurrency }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="igst">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">IGST (₹)</th>
+              <td mat-cell *matCellDef="let h" class="currency-cell font-mono">{{ h.totalIgst | inrCurrency }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="total">
+              <th mat-header-cell *matHeaderCellDef class="currency-cell">Total Value (₹)</th>
+              <td mat-cell *matCellDef="let h" class="currency-cell font-bold font-mono">{{ h.totalValue | inrCurrency }}</td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="hsnColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: hsnColumns;"></tr>
+          </table>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  </mat-card>
+</div>

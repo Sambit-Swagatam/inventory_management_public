@@ -1,0 +1,55 @@
+.page-container {
+  padding: 1.5rem;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+.page-header {
+  margin-bottom: 1.5rem;
+  h1 { margin: 0; font-size: 1.5rem; font-weight: 700; color: #0f172a; }
+  p { margin: 0.25rem 0 0; color: #64748b; font-size: 0.875rem; }
+}
+.main-card {
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.tab-pane {
+  padding: 1.5rem;
+}
+.section-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+}
+.col-span-2 { grid-column: span 2; }
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
+}
+.info-table {
+  width: 100%;
+}
+.font-mono { font-family: monospace; }
+.font-bold { font-weight: 700; }
+.text-center { text-align: center; }
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  &.badge-active { background: #dcfce7; color: #15803d; }
+  &.badge-current { background: #e0f2fe; color: #0369a1; }
+  &.badge-neutral { background: #f1f5f9; color: #475569; }
+}
+.inline-spinner { display: inline-block; margin-right: 0.5rem; }

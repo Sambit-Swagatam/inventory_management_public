@@ -1,0 +1,214 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Supplier & Vendor Management</h1>
+      <p>Vendors, GSTIN registrations, and accounts payable balances</p>
+    </div>
+    <div>
+      <button mat-flat-button color="primary" (click)="openCreateForm()">
+        <mat-icon>add_business</mat-icon>
+        Add Supplier
+      </button>
+    </div>
+  </div>
+
+  <!-- Add / Edit Supplier Form -->
+  @if (showForm()) {
+    <mat-card class="form-card">
+      <div class="form-header">
+        <h3>{{ editingId() ? 'Edit Supplier Details' : 'Register New Vendor / Supplier' }}</h3>
+        <button mat-icon-button (click)="showForm.set(false)"><mat-icon>close</mat-icon></button>
+      </div>
+      <form [formGroup]="supplierForm" (ngSubmit)="onSubmit()">
+        <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Supplier / Company Name *</mat-label>
+            <input matInput formControlName="supplierName" placeholder="e.g. Zenith Electronics Pvt Ltd">
+            <mat-error>{{ supplierForm.get('supplierName')?.errors?.['serverError'] || 'Supplier name is required' }}</mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Contact Person</mat-label>
+            <input matInput formControlName="contactPerson" placeholder="e.g. Rajesh Sharma">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Mobile Phone *</mat-label>
+            <input matInput formControlName="mobile" placeholder="10-digit mobile">
+            <mat-error>{{ supplierForm.get('mobile')?.errors?.['serverError'] || 'Mobile number is required' }}</mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Email Address</mat-label>
+            <input matInput formControlName="email" placeholder="vendor@example.com">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>GSTIN (15 characters)</mat-label>
+            <input matInput formControlName="gstin" placeholder="27AABCA1234F1Z5">
+            <mat-error>{{ supplierForm.get('gstin')?.errors?.['serverError'] || 'GSTIN must be 15 alphanumeric characters' }}</mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>PAN</mat-label>
+            <input matInput formControlName="pan" placeholder="10-character PAN">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>State *</mat-label>
+            <mat-select formControlName="stateCode" (selectionChange)="onStateChange($event.value)">
+              @for (s of states(); track s.stateCode) {
+                <mat-option [value]="s.stateCode">{{ s.stateName }} ({{ s.stateCode }})</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>City *</mat-label>
+            <input matInput formControlName="city" placeholder="City">
+            <mat-error>{{ supplierForm.get('city')?.errors?.['serverError'] || 'City is required' }}</mat-error>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Pincode *</mat-label>
+            <input matInput formControlName="pincode" placeholder="6-digit pincode">
+            <mat-error>{{ supplierForm.get('pincode')?.errors?.['serverError'] || 'Pincode is required' }}</mat-error>
+          </mat-form-field>
+
+          @if (!editingId()) {
+            <mat-form-field appearance="outline">
+              <mat-label>Opening Payable Balance (₹)</mat-label>
+              <input matInput type="number" formControlName="openingBalance">
+            </mat-form-field>
+          }
+
+          <mat-form-field appearance="outline" class="col-span-2">
+            <mat-label>Registered Address *</mat-label>
+            <textarea matInput formControlName="address" rows="2"></textarea>
+            <mat-error>{{ supplierForm.get('address')?.errors?.['serverError'] || 'Address is required' }}</mat-error>
+          </mat-form-field>
+        </div>
+
+        <div class="form-actions">
+          <button mat-button type="button" (click)="showForm.set(false)">Cancel</button>
+          <button mat-flat-button color="primary" type="submit" [disabled]="supplierForm.invalid">
+            {{ editingId() ? 'Save Changes' : 'Register Supplier' }}
+          </button>
+        </div>
+      </form>
+    </mat-card>
+  }
+
+  <!-- Suppliers Table -->
+  <mat-card class="content-card">
+    <table mat-table [dataSource]="suppliers()">
+      <ng-container matColumnDef="code">
+        <th mat-header-cell *matHeaderCellDef>Code</th>
+        <td mat-cell *matCellDef="let s"><strong>{{ s.supplierCode }}</strong></td>
+      </ng-container>
+
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>Supplier Name</th>
+        <td mat-cell *matCellDef="let s">
+          <div>{{ s.supplierName }}</div>
+          <small class="contact-sub">{{ s.contactPerson || '-' }} | {{ s.mobile }}</small>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="gstin">
+        <th mat-header-cell *matHeaderCellDef>GSTIN / State</th>
+        <td mat-cell *matCellDef="let s">
+          <div>{{ s.gstin || 'Unregistered' }}</div>
+          <small class="contact-sub">{{ s.stateName }} ({{ s.stateCode }})</small>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="balance">
+        <th mat-header-cell *matHeaderCellDef class="currency-cell">Outstanding Payable</th>
+        <td mat-cell *matCellDef="let s" class="currency-cell font-bold">
+          <span [class.text-danger]="s.currentBalance > 0">
+            {{ s.currentBalance | inrCurrency }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef>Actions</th>
+        <td mat-cell *matCellDef="let s">
+          <div class="action-buttons">
+            @if (authService.hasPermission('SUPPLIERS_MANAGE')) {
+              <button mat-icon-button color="primary" (click)="openEditForm(s)" title="Edit Supplier">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-stroked-button color="primary" (click)="viewLedger(s)" title="View Statement">
+                <mat-icon>receipt_long</mat-icon>
+                Ledger
+              </button>
+            }
+          </div>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="columns"></tr>
+      <tr mat-row *matRowDef="let row; columns: columns;"></tr>
+    </table>
+  </mat-card>
+
+  <!-- Supplier Ledger Statement Drawer -->
+  @if (selectedSupplier(); as supp) {
+    <mat-card class="ledger-card">
+      <div class="ledger-header">
+        <div>
+          <h3>Account Statement & Ledger: {{ supp.supplierName }}</h3>
+          <p>Current Outstanding Payable: <strong>{{ supp.currentBalance | inrCurrency }}</strong></p>
+        </div>
+        <button mat-icon-button (click)="selectedSupplier.set(null)">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+
+      <table mat-table [dataSource]="ledgerData()">
+        <ng-container matColumnDef="date">
+          <th mat-header-cell *matHeaderCellDef>Date</th>
+          <td mat-cell *matCellDef="let l">{{ l.transactionDate | date:'mediumDate' }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="voucher">
+          <th mat-header-cell *matHeaderCellDef>Voucher #</th>
+          <td mat-cell *matCellDef="let l">
+            <strong>{{ l.voucherNumber }}</strong> ({{ l.voucherType }})
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="desc">
+          <th mat-header-cell *matHeaderCellDef>Description</th>
+          <td mat-cell *matCellDef="let l">{{ l.description || '-' }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="debit">
+          <th mat-header-cell *matHeaderCellDef class="currency-cell">Debit (₹ Paid)</th>
+          <td mat-cell *matCellDef="let l" class="currency-cell text-success font-bold">
+            {{ l.debitAmount > 0 ? (l.debitAmount | inrCurrency) : '-' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="credit">
+          <th mat-header-cell *matHeaderCellDef class="currency-cell">Credit (₹ Billed)</th>
+          <td mat-cell *matCellDef="let l" class="currency-cell text-danger font-bold">
+            {{ l.creditAmount > 0 ? (l.creditAmount | inrCurrency) : '-' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="balance">
+          <th mat-header-cell *matHeaderCellDef class="currency-cell">Running Balance</th>
+          <td mat-cell *matCellDef="let l" class="currency-cell font-bold">
+            {{ l.runningBalance | inrCurrency }}
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="['date', 'voucher', 'desc', 'debit', 'credit', 'balance']"></tr>
+        <tr mat-row *matRowDef="let row; columns: ['date', 'voucher', 'desc', 'debit', 'credit', 'balance'];"></tr>
+      </table>
+    </mat-card>
+  }
+</div>

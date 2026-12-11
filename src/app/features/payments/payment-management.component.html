@@ -1,0 +1,344 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Payments, Receipts & Party Ledgers</h1>
+      <p>Record customer collections, vendor disbursements, and inspect real-time running ledger balances</p>
+    </div>
+  </div>
+
+  <mat-card class="main-card">
+    <mat-tab-group animationDuration="200ms">
+      <!-- TAB 1: CUSTOMER RECEIPTS -->
+      <mat-tab label="Customer Receipts (Inward)">
+        <div class="tab-content">
+          <div class="split-layout">
+            <!-- Receipt Entry Form -->
+            <div class="form-pane">
+              <mat-card class="inner-card">
+                <div class="card-title">
+                  <mat-icon color="primary">add_circle</mat-icon>
+                  Record Customer Collection
+                </div>
+
+                <form [formGroup]="customerReceiptForm" (ngSubmit)="submitCustomerReceipt()">
+                  <!-- Customer -->
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Customer *</mat-label>
+                    <mat-select
+                      formControlName="customerId"
+                      (selectionChange)="onCustomerSelect($event.value)"
+                    >
+                      @for (c of customers(); track c.id) {
+                        <mat-option [value]="c.id">
+                          {{ c.name }} (Outstanding: {{ c.balance | inrCurrency }})
+                        </mat-option>
+                      }
+                    </mat-select>
+                    <mat-error>Customer is required</mat-error>
+                  </mat-form-field>
+
+                  <div class="form-row-2">
+                    <!-- Date -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>Receipt Date *</mat-label>
+                      <input matInput type="date" formControlName="paymentDate" />
+                    </mat-form-field>
+
+                    <!-- Payment Mode -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>Payment Mode *</mat-label>
+                      <mat-select formControlName="paymentMode">
+                        <mat-option value="BANK_TRANSFER">Bank Transfer (NEFT/RTGS/IMPS)</mat-option>
+                        <mat-option value="UPI">UPI / QR Code</mat-option>
+                        <mat-option value="CASH">Cash</mat-option>
+                        <mat-option value="CARD">Debit / Credit Card</mat-option>
+                        <mat-option value="CHEQUE">Cheque / DD</mat-option>
+                      </mat-select>
+                    </mat-form-field>
+                  </div>
+
+                  <div class="form-row-2">
+                    <!-- Amount -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>Amount Received (₹) *</mat-label>
+                      <input matInput type="number" min="0.01" step="0.01" formControlName="amount" />
+                      <mat-error>Valid positive amount is required</mat-error>
+                    </mat-form-field>
+
+                    <!-- Transaction Reference -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>UTR / Ref # / Cheque #</mat-label>
+                      <input matInput formControlName="transactionReference" placeholder="e.g. UTR19827364" />
+                    </mat-form-field>
+                  </div>
+
+                  <div class="form-row-2">
+                    <!-- Bank Name -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>Bank Name / Branch</mat-label>
+                      <input matInput formControlName="bankName" placeholder="e.g. HDFC Bank" />
+                    </mat-form-field>
+
+                    <!-- Notes -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>Notes / Narration</mat-label>
+                      <input matInput formControlName="notes" placeholder="e.g. Payment towards Invoice" />
+                    </mat-form-field>
+                  </div>
+
+                  <button
+                    mat-flat-button
+                    color="primary"
+                    type="submit"
+                    class="full-width-btn"
+                    [disabled]="customerReceiptForm.invalid || isSubmittingReceipt()"
+                  >
+                    @if (isSubmittingReceipt()) {
+                      <mat-spinner diameter="18" class="inline-spinner"></mat-spinner>
+                    } @else {
+                      <mat-icon>check_circle</mat-icon>
+                    }
+                    Record Customer Receipt
+                  </button>
+                </form>
+              </mat-card>
+            </div>
+
+            <!-- Customer Ledger Pane -->
+            <div class="ledger-pane">
+              <mat-card class="inner-card">
+                <div class="card-title">
+                  <mat-icon color="accent">account_balance_wallet</mat-icon>
+                  Customer Ledger Statement
+                </div>
+
+                @if (selectedCustomer()) {
+                  <div class="ledger-header-box">
+                    <div>
+                      <strong>{{ selectedCustomer()?.customerName }}</strong>
+                      <small class="text-muted">GSTIN: {{ selectedCustomer()?.gstin || 'Unregistered' }}</small>
+                    </div>
+                    <div class="balance-display">
+                      <small>Current Outstanding:</small>
+                      <span class="balance-amt">{{ selectedCustomer()?.currentBalance | inrCurrency }}</span>
+                    </div>
+                  </div>
+                }
+
+                @if (loadingCustomerLedger()) {
+                  <div class="loading-state"><mat-spinner diameter="35"></mat-spinner></div>
+                } @else if (customerLedger().length === 0) {
+                  <div class="empty-state">
+                    <mat-icon>receipt</mat-icon>
+                    <p>Select a customer to view their statement of accounts</p>
+                  </div>
+                } @else {
+                  <div class="table-responsive">
+                    <table class="ledger-table">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Voucher</th>
+                          <th>Voucher #</th>
+                          <th>Description</th>
+                          <th class="text-right">Debit (₹)</th>
+                          <th class="text-right">Credit (₹)</th>
+                          <th class="text-right">Balance (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (row of customerLedger(); track row.id) {
+                          <tr>
+                            <td>{{ row.transactionDate | date:'mediumDate' }}</td>
+                            <td><span class="voucher-tag">{{ row.voucherType }}</span></td>
+                            <td class="font-mono">{{ row.voucherNumber }}</td>
+                            <td class="desc-cell">{{ row.description }}</td>
+                            <td class="text-right font-mono font-bold text-debit">
+                              {{ +row.debitAmount > 0 ? (row.debitAmount | inrCurrency) : '-' }}
+                            </td>
+                            <td class="text-right font-mono font-bold text-credit">
+                              {{ +row.creditAmount > 0 ? (row.creditAmount | inrCurrency) : '-' }}
+                            </td>
+                            <td class="text-right font-mono font-bold">
+                              {{ row.runningBalance | inrCurrency }}
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </mat-card>
+            </div>
+          </div>
+        </div>
+      </mat-tab>
+
+      <!-- TAB 2: SUPPLIER PAYMENTS -->
+      <mat-tab label="Supplier Payments (Outward)">
+        <div class="tab-content">
+          <div class="split-layout">
+            <!-- Payment Entry Form -->
+            <div class="form-pane">
+              <mat-card class="inner-card">
+                <div class="card-title">
+                  <mat-icon color="warn">arrow_circle_up</mat-icon>
+                  Disburse Vendor Payment
+                </div>
+
+                <form [formGroup]="supplierPaymentForm" (ngSubmit)="submitSupplierPayment()">
+                  <!-- Supplier -->
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Supplier / Vendor *</mat-label>
+                    <mat-select
+                      formControlName="supplierId"
+                      (selectionChange)="onSupplierSelect($event.value)"
+                    >
+                      @for (s of suppliers(); track s.id) {
+                        <mat-option [value]="s.id">
+                          {{ s.name }} (Payable: {{ s.balance | inrCurrency }})
+                        </mat-option>
+                      }
+                    </mat-select>
+                    <mat-error>Supplier is required</mat-error>
+                  </mat-form-field>
+
+                  <div class="form-row-2">
+                    <!-- Date -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>Payment Date *</mat-label>
+                      <input matInput type="date" formControlName="paymentDate" />
+                    </mat-form-field>
+
+                    <!-- Payment Mode -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>Payment Mode *</mat-label>
+                      <mat-select formControlName="paymentMode">
+                        <mat-option value="BANK_TRANSFER">Bank Transfer (NEFT/RTGS/IMPS)</mat-option>
+                        <mat-option value="UPI">UPI / QR Code</mat-option>
+                        <mat-option value="CHEQUE">Cheque / DD</mat-option>
+                        <mat-option value="CASH">Cash</mat-option>
+                        <mat-option value="CARD">Debit / Corporate Card</mat-option>
+                      </mat-select>
+                    </mat-form-field>
+                  </div>
+
+                  <div class="form-row-2">
+                    <!-- Amount -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>Amount Paid (₹) *</mat-label>
+                      <input matInput type="number" min="0.01" step="0.01" formControlName="amount" />
+                      <mat-error>Valid positive amount is required</mat-error>
+                    </mat-form-field>
+
+                    <!-- Transaction Reference -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>UTR / Ref # / Cheque #</mat-label>
+                      <input matInput formControlName="transactionReference" placeholder="e.g. UTR55443322" />
+                    </mat-form-field>
+                  </div>
+
+                  <div class="form-row-2">
+                    <!-- Bank Name -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>Bank Name / Branch</mat-label>
+                      <input matInput formControlName="bankName" placeholder="e.g. State Bank of India" />
+                    </mat-form-field>
+
+                    <!-- Notes -->
+                    <mat-form-field appearance="outline">
+                      <mat-label>Notes / Narration</mat-label>
+                      <input matInput formControlName="notes" placeholder="e.g. Payment towards Vendor Bill" />
+                    </mat-form-field>
+                  </div>
+
+                  <button
+                    mat-flat-button
+                    color="primary"
+                    type="submit"
+                    class="full-width-btn"
+                    [disabled]="supplierPaymentForm.invalid || isSubmittingPayment()"
+                  >
+                    @if (isSubmittingPayment()) {
+                      <mat-spinner diameter="18" class="inline-spinner"></mat-spinner>
+                    } @else {
+                      <mat-icon>check_circle</mat-icon>
+                    }
+                    Disburse Supplier Payment
+                  </button>
+                </form>
+              </mat-card>
+            </div>
+
+            <!-- Supplier Ledger Pane -->
+            <div class="ledger-pane">
+              <mat-card class="inner-card">
+                <div class="card-title">
+                  <mat-icon color="accent">history_edu</mat-icon>
+                  Supplier Ledger Statement
+                </div>
+
+                @if (selectedSupplier()) {
+                  <div class="ledger-header-box">
+                    <div>
+                      <strong>{{ selectedSupplier()?.supplierName }}</strong>
+                      <small class="text-muted">GSTIN: {{ selectedSupplier()?.gstin || 'Unregistered' }}</small>
+                    </div>
+                    <div class="balance-display">
+                      <small>Current Liability:</small>
+                      <span class="balance-amt">{{ selectedSupplier()?.currentBalance | inrCurrency }}</span>
+                    </div>
+                  </div>
+                }
+
+                @if (loadingSupplierLedger()) {
+                  <div class="loading-state"><mat-spinner diameter="35"></mat-spinner></div>
+                } @else if (supplierLedger().length === 0) {
+                  <div class="empty-state">
+                    <mat-icon>local_shipping</mat-icon>
+                    <p>Select a supplier to view their statement of accounts</p>
+                  </div>
+                } @else {
+                  <div class="table-responsive">
+                    <table class="ledger-table">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Voucher</th>
+                          <th>Voucher #</th>
+                          <th>Description</th>
+                          <th class="text-right">Debit (₹)</th>
+                          <th class="text-right">Credit (₹)</th>
+                          <th class="text-right">Balance (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (row of supplierLedger(); track row.id) {
+                          <tr>
+                            <td>{{ row.transactionDate | date:'mediumDate' }}</td>
+                            <td><span class="voucher-tag">{{ row.voucherType }}</span></td>
+                            <td class="font-mono">{{ row.voucherNumber }}</td>
+                            <td class="desc-cell">{{ row.description }}</td>
+                            <td class="text-right font-mono font-bold text-debit">
+                              {{ +row.debitAmount > 0 ? (row.debitAmount | inrCurrency) : '-' }}
+                            </td>
+                            <td class="text-right font-mono font-bold text-credit">
+                              {{ +row.creditAmount > 0 ? (row.creditAmount | inrCurrency) : '-' }}
+                            </td>
+                            <td class="text-right font-mono font-bold">
+                              {{ row.runningBalance | inrCurrency }}
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </mat-card>
+            </div>
+          </div>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  </mat-card>
+</div>

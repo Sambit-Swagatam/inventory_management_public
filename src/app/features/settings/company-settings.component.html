@@ -1,0 +1,204 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Company Profile, GST Configuration & Master Settings</h1>
+      <p>Statutory company identity, GSTIN registration, bank details, warehouses, and financial year periods</p>
+    </div>
+  </div>
+
+  <mat-card class="main-card">
+    <mat-tab-group animationDuration="200ms">
+      <!-- TAB 1: COMPANY PROFILE & BANKING -->
+      <mat-tab label="Legal Entity & Banking">
+        <div class="tab-pane">
+          <form [formGroup]="profileForm" (ngSubmit)="onSaveProfile()">
+            <div class="section-title">
+              <mat-icon color="primary">business</mat-icon>
+              Statutory Entity Information
+            </div>
+
+            <div class="form-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Legal Name *</mat-label>
+                <input matInput formControlName="legalName" />
+                <mat-error>Legal name is required</mat-error>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Trade Name *</mat-label>
+                <input matInput formControlName="tradeName" />
+                <mat-error>Trade name is required</mat-error>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>GSTIN *</mat-label>
+                <input matInput formControlName="gstin" />
+                <mat-error>GSTIN is required</mat-error>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>PAN *</mat-label>
+                <input matInput formControlName="pan" />
+                <mat-error>PAN is required</mat-error>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Email Address *</mat-label>
+                <input matInput formControlName="email" type="email" />
+                <mat-error>Email is required</mat-error>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Phone Number *</mat-label>
+                <input matInput formControlName="phone" />
+                <mat-error>Phone is required</mat-error>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>State Code *</mat-label>
+                <input matInput formControlName="stateCode" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>State Name *</mat-label>
+                <input matInput formControlName="stateName" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="col-span-2">
+                <mat-label>Registered Office Address *</mat-label>
+                <textarea matInput formControlName="addressLine1" rows="2"></textarea>
+              </mat-form-field>
+            </div>
+
+            <div class="section-title" style="margin-top: 1.5rem;">
+              <mat-icon color="accent">account_balance</mat-icon>
+              Banking & Settlement Information (Printed on Tax Invoices)
+            </div>
+
+            <div class="form-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Bank Name</mat-label>
+                <input matInput formControlName="bankName" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Branch Name</mat-label>
+                <input matInput formControlName="bankBranch" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Account Number</mat-label>
+                <input matInput formControlName="bankAccountNo" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>IFSC Code</mat-label>
+                <input matInput formControlName="bankIfsc" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>UPI ID (VPA)</mat-label>
+                <input matInput formControlName="upiId" />
+              </mat-form-field>
+            </div>
+
+            <div class="form-actions">
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                [disabled]="profileForm.invalid || isSavingProfile()"
+              >
+                @if (isSavingProfile()) {
+                  <mat-spinner diameter="18" class="inline-spinner"></mat-spinner>
+                } @else {
+                  <mat-icon>save</mat-icon>
+                }
+                Save Company Profile
+              </button>
+            </div>
+          </form>
+        </div>
+      </mat-tab>
+
+      <!-- TAB 2: WAREHOUSES -->
+      <mat-tab label="Warehouses & Stock Locations">
+        <div class="tab-pane">
+          <div class="section-title">
+            <mat-icon color="primary">store</mat-icon>
+            Active Storage Warehouses
+          </div>
+
+          <div class="table-responsive">
+            <table mat-table [dataSource]="warehouses()" class="info-table">
+              <ng-container matColumnDef="code">
+                <th mat-header-cell *matHeaderCellDef>Code</th>
+                <td mat-cell *matCellDef="let w" class="font-mono font-bold">{{ w.code }}</td>
+              </ng-container>
+
+              <ng-container matColumnDef="name">
+                <th mat-header-cell *matHeaderCellDef>Warehouse Name</th>
+                <td mat-cell *matCellDef="let w"><strong>{{ w.name }}</strong></td>
+              </ng-container>
+
+              <ng-container matColumnDef="location">
+                <th mat-header-cell *matHeaderCellDef>Location</th>
+                <td mat-cell *matCellDef="let w">{{ w.city }}, {{ w.stateName }}</td>
+              </ng-container>
+
+              <ng-container matColumnDef="status">
+                <th mat-header-cell *matHeaderCellDef class="text-center">Status</th>
+                <td mat-cell *matCellDef="let w" class="text-center">
+                  <span class="badge badge-active">{{ w.isActive ? 'ACTIVE' : 'INACTIVE' }}</span>
+                </td>
+              </ng-container>
+
+              <tr mat-header-row *matHeaderRowDef="['code', 'name', 'location', 'status']"></tr>
+              <tr mat-row *matRowDef="let row; columns: ['code', 'name', 'location', 'status']"></tr>
+            </table>
+          </div>
+        </div>
+      </mat-tab>
+
+      <!-- TAB 3: FINANCIAL YEARS -->
+      <mat-tab label="Financial Years & Accounting Periods">
+        <div class="tab-pane">
+          <div class="section-title">
+            <mat-icon color="primary">date_range</mat-icon>
+            Statutory Financial Years
+          </div>
+
+          <div class="table-responsive">
+            <table mat-table [dataSource]="financialYears()" class="info-table">
+              <ng-container matColumnDef="year">
+                <th mat-header-cell *matHeaderCellDef>Financial Year</th>
+                <td mat-cell *matCellDef="let fy" class="font-mono font-bold">{{ fy.name }}</td>
+              </ng-container>
+
+              <ng-container matColumnDef="period">
+                <th mat-header-cell *matHeaderCellDef>Period</th>
+                <td mat-cell *matCellDef="let fy">
+                  {{ fy.startDate | date:'mediumDate' }} — {{ fy.endDate | date:'mediumDate' }}
+                </td>
+              </ng-container>
+
+              <ng-container matColumnDef="current">
+                <th mat-header-cell *matHeaderCellDef class="text-center">Active Period</th>
+                <td mat-cell *matCellDef="let fy" class="text-center">
+                  @if (fy.isCurrent) {
+                    <span class="badge badge-current">CURRENT FY</span>
+                  } @else {
+                    <span class="badge badge-neutral">PREVIOUS</span>
+                  }
+                </td>
+              </ng-container>
+
+              <tr mat-header-row *matHeaderRowDef="['year', 'period', 'current']"></tr>
+              <tr mat-row *matRowDef="let row; columns: ['year', 'period', 'current']"></tr>
+            </table>
+          </div>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  </mat-card>
+</div>

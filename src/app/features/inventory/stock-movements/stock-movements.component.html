@@ -1,0 +1,195 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Inventory Stock Movements & Ledger</h1>
+      <p>Tamper-evident audit trail of inward, sales outward, adjustments, and returns</p>
+    </div>
+    <div class="header-actions">
+      <mat-form-field appearance="outline" class="prod-select">
+        <mat-label>Filter Product Ledger</mat-label>
+        <mat-select (selectionChange)="onProductSelected($event.value)" [value]="selectedProductId()">
+          @for (p of products(); track p.id) {
+            <mat-option [value]="p.id">{{ p.name }} ({{ p.sku }}) — Stock: {{ p.currentStock }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <button mat-flat-button color="accent" (click)="openAdjustmentModal()">
+        <mat-icon>tune</mat-icon>
+        Record Stock Adjustment
+      </button>
+    </div>
+  </div>
+
+  <mat-card class="content-card">
+    @if (isLoading()) {
+      <div class="loading-box"><mat-spinner diameter="40"></mat-spinner></div>
+    } @else if (movements().length === 0) {
+      <div class="empty-box">
+        <mat-icon>history</mat-icon>
+        <p>No stock movements recorded yet for this product.</p>
+      </div>
+    } @else {
+      <table mat-table [dataSource]="movements()" class="movements-table">
+        <ng-container matColumnDef="date">
+          <th mat-header-cell *matHeaderCellDef>Date & Time</th>
+          <td mat-cell *matCellDef="let m">{{ m.createdAt | date:'medium' }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="type">
+          <th mat-header-cell *matHeaderCellDef>Transaction Type</th>
+          <td mat-cell *matCellDef="let m">
+            <span class="badge" [ngClass]="{
+              'badge-success': m.movementType.includes('INWARD') || m.movementType.includes('RETURN') || m.movementType.includes('ADD'),
+              'badge-danger': m.movementType.includes('OUTWARD') || m.movementType.includes('REDUCE'),
+              'badge-info': m.movementType.includes('OPENING')
+            }">{{ m.movementType }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="prev">
+          <th mat-header-cell *matHeaderCellDef class="currency-cell">Previous Qty</th>
+          <td mat-cell *matCellDef="let m" class="currency-cell">{{ m.previousQuantity }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="qty">
+          <th mat-header-cell *matHeaderCellDef class="currency-cell">Change Qty</th>
+          <td mat-cell *matCellDef="let m" class="currency-cell font-bold">
+            @if (m.movementType.includes('OUTWARD') || m.movementType.includes('REDUCE')) {
+              <span class="text-danger">-{{ m.quantity }}</span>
+            } @else {
+              <span class="text-success">+{{ m.quantity }}</span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="new">
+          <th mat-header-cell *matHeaderCellDef class="currency-cell">New Balance</th>
+          <td mat-cell *matCellDef="let m" class="currency-cell font-bold">{{ m.newQuantity }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="ref">
+          <th mat-header-cell *matHeaderCellDef>Reference Voucher</th>
+          <td mat-cell *matCellDef="let m">{{ m.referenceNumber || m.referenceType }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="remarks">
+          <th mat-header-cell *matHeaderCellDef>Operator & Remarks</th>
+          <td mat-cell *matCellDef="let m">
+            <div>{{ m.remarks || '-' }}</div>
+            <small class="user-sub">By: {{ m.createdByUser?.fullName || 'System' }}</small>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns;"></tr>
+      </table>
+    }
+  </mat-card>
+
+  <!-- Adjustment Modal -->
+  @if (showAdjustmentModal()) {
+    <div class="modal-backdrop" (click)="closeAdjustmentModal()">
+      <div class="modal-content" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div>
+            <h2>Record Physical Stock Adjustment</h2>
+            <p class="text-muted">Reconcile physical inventory counts against system records with audit logging</p>
+          </div>
+          <button mat-icon-button (click)="closeAdjustmentModal()"><mat-icon>close</mat-icon></button>
+        </div>
+
+        <form [formGroup]="adjForm" (ngSubmit)="submitAdjustment()">
+          <div class="form-row-2">
+            <mat-form-field appearance="outline">
+              <mat-label>Warehouse *</mat-label>
+              <mat-select formControlName="warehouseId">
+                @for (w of warehouses(); track w.id) {
+                  <mat-option [value]="w.id">{{ w.name }} ({{ w.code }})</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Adjustment Date *</mat-label>
+              <input matInput type="date" formControlName="adjustmentDate" />
+            </mat-form-field>
+          </div>
+
+          <div class="form-row-2">
+            <mat-form-field appearance="outline">
+              <mat-label>Reason *</mat-label>
+              <mat-select formControlName="adjustmentReason">
+                <mat-option value="PHYSICAL_COUNT_DISCREPANCY">Physical Count Discrepancy</mat-option>
+                <mat-option value="DAMAGE">Damaged Goods Scrap</mat-option>
+                <mat-option value="EXPIRY">Expired Stock Write-off</mat-option>
+                <mat-option value="THEFT">Pilferage / Theft Discrepancy</mat-option>
+                <mat-option value="OTHER">Other Discrepancy</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Product *</mat-label>
+              <mat-select formControlName="productId" (selectionChange)="onAdjProductSelect($event.value)">
+                @for (p of products(); track p.id) {
+                  <mat-option [value]="p.id">{{ p.name }} ({{ p.sku }})</mat-option>
+                }
+              </mat-select>
+            </mat-form-field>
+          </div>
+
+          <!-- Live Discrepancy Calculation -->
+          @if (selectedAdjProduct()) {
+            <div class="calc-box">
+              <div class="calc-row">
+                <span>System Recorded Stock:</span>
+                <strong class="font-mono">{{ selectedAdjProduct()?.currentStock }}</strong>
+              </div>
+              <div class="calc-row">
+                <span>Physical Count (Actual):</span>
+                <mat-form-field appearance="outline" class="small-field">
+                  <input
+                    matInput
+                    type="number"
+                    step="any"
+                    min="0"
+                    formControlName="physicalQuantity"
+                    (input)="calcDiscrepancy()"
+                  />
+                </mat-form-field>
+              </div>
+              <div class="calc-row font-bold">
+                <span>Discrepancy (Adjustment Difference):</span>
+                <span [class.text-success]="discrepancy() > 0" [class.text-danger]="discrepancy() < 0" class="font-mono">
+                  {{ discrepancy() > 0 ? '+' : '' }}{{ discrepancy() }}
+                </span>
+              </div>
+            </div>
+          }
+
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Remarks / Notes</mat-label>
+            <input matInput formControlName="remarks" placeholder="e.g. Annual stock audit verification" />
+          </mat-form-field>
+
+          <div class="modal-footer">
+            <button mat-button type="button" (click)="closeAdjustmentModal()">Cancel</button>
+            <button
+              mat-flat-button
+              color="primary"
+              type="submit"
+              [disabled]="adjForm.invalid || isSubmittingAdj()"
+            >
+              @if (isSubmittingAdj()) {
+                <mat-spinner diameter="18" class="inline-spinner"></mat-spinner>
+              } @else {
+                <mat-icon>check_circle</mat-icon>
+              }
+              Save Adjustment & Reconcile
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

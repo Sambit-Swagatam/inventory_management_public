@@ -1,0 +1,173 @@
+<div class="app-layout">
+  <!-- Top Navigation Bar -->
+  <mat-toolbar color="primary" class="top-nav no-print">
+    <button mat-icon-button (click)="sidenav.toggle()" aria-label="Toggle navigation">
+      <mat-icon>menu</mat-icon>
+    </button>
+    <span class="brand-title">
+      <mat-icon class="brand-icon">receipt_long</mat-icon>
+      Apex ERP | Inventory & GST
+    </span>
+    <span class="spacer"></span>
+
+    <!-- User Profile Menu -->
+    <button mat-button [matMenuTriggerFor]="userMenu" class="user-profile-btn">
+      <mat-icon>account_circle</mat-icon>
+      <span class="username">{{ authService.currentUser()?.fullName }}</span>
+      <mat-icon>arrow_drop_down</mat-icon>
+    </button>
+    <mat-menu #userMenu="matMenu">
+      <div class="user-info-header">
+        <strong>{{ authService.currentUser()?.fullName }}</strong>
+        <small>{{ authService.currentUser()?.email }}</small>
+        <span class="badge badge-info">{{ authService.currentUser()?.roles?.[0] }}</span>
+      </div>
+      <mat-divider></mat-divider>
+      @if (authService.hasPermission('SETTINGS_MANAGE')) {
+        <button mat-menu-item routerLink="/settings">
+          <mat-icon>settings</mat-icon>
+          <span>Company Settings</span>
+        </button>
+      }
+      <button mat-menu-item (click)="logout()">
+        <mat-icon color="warn">logout</mat-icon>
+        <span>Logout</span>
+      </button>
+    </mat-menu>
+  </mat-toolbar>
+
+  <!-- Sidebar and Main View -->
+  <mat-sidenav-container class="sidenav-container">
+    <mat-sidenav #sidenav mode="side" opened class="app-sidebar no-print">
+      <mat-nav-list>
+        <!-- Dashboard -->
+        <a mat-list-item routerLink="/dashboard" routerLinkActive="active-nav">
+          <mat-icon matListItemIcon>dashboard</mat-icon>
+          <span matListItemTitle>Dashboard</span>
+        </a>
+
+        <!-- Sales Invoicing (Core) -->
+        @if (authService.hasPermission('INVOICE_CREATE_DRAFT') || authService.hasPermission('INVOICE_VIEW') || authService.hasPermission('SALES_RETURN_CREATE')) {
+          <div class="nav-section-header">SALES & BILLING</div>
+          @if (authService.hasPermission('INVOICE_CREATE_DRAFT')) {
+            <a mat-list-item routerLink="/sales/create" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon color="accent">point_of_sale</mat-icon>
+              <span matListItemTitle>Create Invoice (POS)</span>
+            </a>
+          }
+          @if (authService.hasPermission('INVOICE_VIEW')) {
+            <a mat-list-item routerLink="/sales/invoices" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>receipt</mat-icon>
+              <span matListItemTitle>All Invoices</span>
+            </a>
+          }
+          @if (authService.hasPermission('SALES_RETURN_CREATE')) {
+            <a mat-list-item routerLink="/sales/credit-notes" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>assignment_return</mat-icon>
+              <span matListItemTitle>Credit Notes</span>
+            </a>
+          }
+        }
+
+        <!-- Inventory -->
+        @if (authService.hasPermission('PRODUCTS_VIEW') || authService.hasPermission('INVENTORY_VIEW')) {
+          <div class="nav-section-header">INVENTORY</div>
+          @if (authService.hasPermission('PRODUCTS_VIEW')) {
+            <a mat-list-item routerLink="/inventory/products" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>inventory_2</mat-icon>
+              <span matListItemTitle>Products & Prices</span>
+            </a>
+          }
+          @if (authService.hasPermission('INVENTORY_VIEW')) {
+            <a mat-list-item routerLink="/inventory/ledger" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>history</mat-icon>
+              <span matListItemTitle>Stock Movements</span>
+            </a>
+            <a mat-list-item routerLink="/inventory/valuation" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>analytics</mat-icon>
+              <span matListItemTitle>Stock Valuation</span>
+            </a>
+          }
+        }
+
+        <!-- Purchases -->
+        @if (authService.hasPermission('PURCHASE_CREATE') || authService.hasPermission('PURCHASE_VIEW')) {
+          <div class="nav-section-header">PURCHASES</div>
+          @if (authService.hasPermission('PURCHASE_CREATE')) {
+            <a mat-list-item routerLink="/purchases/create" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>add_shopping_cart</mat-icon>
+              <span matListItemTitle>New Purchase Bill</span>
+            </a>
+          }
+          @if (authService.hasPermission('PURCHASE_VIEW')) {
+            <a mat-list-item routerLink="/purchases/bills" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>shopping_cart</mat-icon>
+              <span matListItemTitle>Purchase Invoices</span>
+            </a>
+          }
+        }
+
+        <!-- Parties & Ledgers -->
+        @if (authService.hasPermission('CUSTOMERS_VIEW') || authService.hasPermission('SUPPLIERS_VIEW') || authService.hasPermission('PAYMENTS_VIEW')) {
+          <div class="nav-section-header">PARTIES & LEDGERS</div>
+          @if (authService.hasPermission('CUSTOMERS_VIEW')) {
+            <a mat-list-item routerLink="/customers" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>people</mat-icon>
+              <span matListItemTitle>Customers</span>
+            </a>
+          }
+          @if (authService.hasPermission('SUPPLIERS_VIEW')) {
+            <a mat-list-item routerLink="/suppliers" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>local_shipping</mat-icon>
+              <span matListItemTitle>Suppliers</span>
+            </a>
+          }
+          @if (authService.hasPermission('PAYMENTS_VIEW')) {
+            <a mat-list-item routerLink="/payments" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>account_balance_wallet</mat-icon>
+              <span matListItemTitle>Payments & Receipts</span>
+            </a>
+          }
+        }
+
+        <!-- Reports -->
+        @if (authService.hasPermission('REPORTS_VIEW_GST') || authService.hasPermission('AUDIT_LOGS_VIEW')) {
+          <div class="nav-section-header">STATUTORY & AUDIT</div>
+          @if (authService.hasPermission('REPORTS_VIEW_GST')) {
+            <a mat-list-item routerLink="/reports/gst" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>request_quote</mat-icon>
+              <span matListItemTitle>GST Reports (GSTR-1)</span>
+            </a>
+          }
+          @if (authService.hasPermission('AUDIT_LOGS_VIEW')) {
+            <a mat-list-item routerLink="/audit-logs" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>security</mat-icon>
+              <span matListItemTitle>Security & Audit Logs</span>
+            </a>
+          }
+        }
+
+        <!-- Administration -->
+        @if (authService.hasPermission('USERS_VIEW') || authService.hasPermission('SETTINGS_MANAGE')) {
+          <div class="nav-section-header">ADMINISTRATION</div>
+          @if (authService.hasPermission('USERS_VIEW')) {
+            <a mat-list-item routerLink="/users" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>manage_accounts</mat-icon>
+              <span matListItemTitle>User Management</span>
+            </a>
+          }
+          @if (authService.hasPermission('SETTINGS_MANAGE')) {
+            <a mat-list-item routerLink="/settings" routerLinkActive="active-nav">
+              <mat-icon matListItemIcon>settings</mat-icon>
+              <span matListItemTitle>Company Profile</span>
+            </a>
+          }
+        }
+      </mat-nav-list>
+    </mat-sidenav>
+
+    <mat-sidenav-content class="app-content">
+      <router-outlet></router-outlet>
+    </mat-sidenav-content>
+  </mat-sidenav-container>
+</div>

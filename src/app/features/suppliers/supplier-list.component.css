@@ -1,0 +1,30 @@
+.form-card { padding: 1.5rem; margin-bottom: 1.5rem; border-left: 4px solid #2563eb; }
+.form-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; h3 { margin: 0; } }
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+}
+.col-span-2 { grid-column: span 2; }
+.form-actions { display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1rem; }
+.content-card { padding: 1rem; margin-bottom: 1.5rem; }
+.contact-sub { font-size: 0.75rem; color: #64748b; }
+.font-bold { font-weight: 700; }
+.text-danger { color: #dc2626; }
+.text-success { color: #16a34a; }
+.action-buttons { display: flex; align-items: center; gap: 0.5rem; }
+.ledger-card {
+  padding: 1.5rem;
+  border: 2px solid #2563eb;
+  border-radius: 12px;
+  margin-top: 1.5rem;
+  background: white;
+}
+.ledger-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  h3 { margin: 0; color: #1e3a8a; }
+  p { margin: 0.25rem 0 0 0; color: #64748b; }
+}

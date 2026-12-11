@@ -1,0 +1,28 @@
+.content-card {
+  padding: 1rem;
+}
+.filter-bar {
+  margin-bottom: 1rem;
+}
+.search-field {
+  width: 100%;
+  max-width: 450px;
+}
+.customer-cell {
+  display: flex;
+  flex-direction: column;
+  .cust-name { font-weight: 600; color: #1e293b; }
+  .cust-gstin { font-size: 0.75rem; color: #64748b; }
+}
+.action-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.font-bold { font-weight: 700; }
+.text-danger { color: #dc2626; font-weight: 600; }
+.loading-box {
+  display: flex;
+  justify-content: center;
+  padding: 3rem;
+}

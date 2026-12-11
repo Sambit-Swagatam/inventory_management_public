@@ -1,0 +1,313 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Create Inward Purchase Bill</h1>
+      <p>Book vendor invoice, recalculate GST input tax credit (ITC) & auto-inward stock</p>
+    </div>
+    <div class="header-actions">
+      <button mat-stroked-button routerLink="/purchases/bills">
+        <mat-icon>arrow_back</mat-icon>
+        Back to Invoices
+      </button>
+      <button mat-button color="warn" type="button" (click)="resetForm()">
+        <mat-icon>refresh</mat-icon>
+        Reset
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        (click)="savePurchase()"
+        [disabled]="purchaseForm.invalid || isSubmitting() || itemsArray.length === 0"
+      >
+        @if (isSubmitting()) {
+          <mat-spinner diameter="18" class="inline-spinner"></mat-spinner>
+        } @else {
+          <mat-icon>check_circle</mat-icon>
+        }
+        Record Bill & Inward Stock
+      </button>
+    </div>
+  </div>
+
+  <form [formGroup]="purchaseForm" (ngSubmit)="savePurchase()">
+    <!-- Header Info Card -->
+    <mat-card class="section-card">
+      <div class="card-title">Vendor & Inward Details</div>
+      <div class="form-row-4">
+        <!-- Supplier -->
+        <mat-form-field appearance="outline">
+          <mat-label>Supplier / Vendor *</mat-label>
+          <mat-select formControlName="supplierId" (selectionChange)="onSupplierChange($event.value)">
+            @for (sup of suppliers(); track sup.id) {
+              <mat-option [value]="sup.id">
+                {{ sup.supplierName }} {{ sup.gstin ? '(' + sup.gstin + ')' : '' }}
+              </mat-option>
+            }
+          </mat-select>
+          <mat-error>Supplier is required</mat-error>
+        </mat-form-field>
+
+        <!-- Vendor Invoice # -->
+        <mat-form-field appearance="outline">
+          <mat-label>Vendor Invoice / Bill # *</mat-label>
+          <input matInput formControlName="supplierInvoiceNumber" placeholder="e.g. INV-2026-904" />
+          <mat-error>Vendor invoice number is required</mat-error>
+        </mat-form-field>
+
+        <!-- Warehouse -->
+        <mat-form-field appearance="outline">
+          <mat-label>Receiving Warehouse *</mat-label>
+          <mat-select formControlName="warehouseId">
+            @for (wh of warehouses(); track wh.id) {
+              <mat-option [value]="wh.id">{{ wh.name }} ({{ wh.code }})</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <!-- Place of Supply -->
+        <mat-form-field appearance="outline">
+          <mat-label>Place of Supply State *</mat-label>
+          <mat-select formControlName="placeOfSupplyStateCode" (selectionChange)="onStateChange()">
+            @for (st of states(); track st.stateCode) {
+              <mat-option [value]="st.stateCode">{{ st.stateCode }} - {{ st.stateName }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="form-row-3">
+        <mat-form-field appearance="outline">
+          <mat-label>Purchase Date *</mat-label>
+          <input matInput type="date" formControlName="purchaseDate" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Due Date *</mat-label>
+          <input matInput type="date" formControlName="dueDate" />
+        </mat-form-field>
+
+        <!-- GST Supply Type Badge -->
+        <div class="tax-badge-container">
+          <span class="tax-type-indicator" [class.intra-state]="isIntraState()" [class.inter-state]="!isIntraState()">
+            <mat-icon>{{ isIntraState() ? 'domain' : 'flight_takeoff' }}</mat-icon>
+            {{ isIntraState() ? 'INTRA-STATE (CGST + SGST)' : 'INTER-STATE (IGST)' }}
+          </span>
+        </div>
+      </div>
+    </mat-card>
+
+    <!-- Line Items Card -->
+    <mat-card class="section-card">
+      <div class="items-header">
+        <div class="card-title">Purchased Items & Materials</div>
+        <button mat-stroked-button color="primary" type="button" (click)="addItem()">
+          <mat-icon>add</mat-icon>
+          Add Item
+        </button>
+      </div>
+
+      <div class="table-responsive">
+        <table class="items-table">
+          <thead>
+            <tr>
+              <th class="text-center" style="width: 45px;">#</th>
+              <th class="text-left" style="min-width: 240px;">Product / Item *</th>
+              <th class="text-center" style="width: 90px;">HSN</th>
+              <th class="text-center" style="width: 85px;">Qty *</th>
+              <th class="text-right" style="width: 120px;">Unit Rate (₹) *</th>
+              <th class="text-right" style="width: 95px;">Disc (₹)</th>
+              <th class="text-center" style="width: 75px;">GST %</th>
+              <th class="text-right" style="width: 105px;">Tax (₹)</th>
+              <th class="text-right" style="width: 120px;">Total (₹)</th>
+              <th class="text-center" style="width: 48px;"></th>
+            </tr>
+          </thead>
+          <tbody formArrayName="items">
+            @for (item of itemsArray.controls; track $index) {
+              <tr [formGroupName]="$index">
+                <td class="text-center font-bold">{{ $index + 1 }}</td>
+
+                <!-- Product Select -->
+                <td class="text-left">
+                  <mat-form-field appearance="outline" class="table-field full-width">
+                    <mat-select
+                      formControlName="productId"
+                      (selectionChange)="onProductSelect($index, $event.value)"
+                      placeholder="Select Product"
+                    >
+                      @for (p of products(); track p.id) {
+                        <mat-option [value]="p.id">
+                          {{ p.name }} ({{ p.sku }}) - Stock: {{ p.currentStock }}
+                        </mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                </td>
+
+                <!-- HSN Snapshot -->
+                <td class="text-center text-muted">
+                  {{ getItemCalc($index).hsnCode || '—' }}
+                </td>
+
+                <!-- Quantity -->
+                <td class="text-center">
+                  <mat-form-field appearance="outline" class="table-field small-field input-center">
+                    <input
+                      matInput
+                      type="number"
+                      min="0.001"
+                      step="any"
+                      formControlName="quantity"
+                      (input)="recalcTotals()"
+                    />
+                  </mat-form-field>
+                </td>
+
+                <!-- Purchase Rate -->
+                <td class="text-right">
+                  <mat-form-field appearance="outline" class="table-field rate-field input-right">
+                    <input
+                      matInput
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      formControlName="purchaseRate"
+                      (input)="recalcTotals()"
+                    />
+                  </mat-form-field>
+                </td>
+
+                <!-- Discount -->
+                <td class="text-right">
+                  <mat-form-field appearance="outline" class="table-field small-field input-right">
+                    <input
+                      matInput
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      formControlName="discountAmount"
+                      (input)="recalcTotals()"
+                    />
+                  </mat-form-field>
+                </td>
+
+                <!-- GST % -->
+                <td class="text-center">
+                  <span class="badge badge-info">{{ getItemCalc($index).gstRate }}%</span>
+                </td>
+
+                <!-- Tax Amount -->
+                <td class="text-right font-mono">
+                  {{ getItemCalc($index).taxAmount | inrCurrency }}
+                </td>
+
+                <!-- Line Total -->
+                <td class="text-right font-mono font-bold">
+                  {{ getItemCalc($index).totalAmount | inrCurrency }}
+                </td>
+
+                <!-- Action -->
+                <td class="text-center">
+                  <button
+                    mat-icon-button
+                    color="warn"
+                    type="button"
+                    class="del-btn"
+                    (click)="removeItem($index)"
+                    [disabled]="itemsArray.length === 1"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </mat-card>
+
+    <!-- Summary & Totals -->
+    <div class="summary-grid">
+      <!-- Notes & Additional Charges -->
+      <mat-card class="section-card">
+        <div class="card-title">Additional Charges & Vendor Notes</div>
+        <div class="form-row-2">
+          <mat-form-field appearance="outline">
+            <mat-label>Freight / Delivery Charges (₹)</mat-label>
+            <input
+              matInput
+              type="number"
+              min="0"
+              step="0.01"
+              formControlName="additionalCharges"
+              (input)="recalcTotals()"
+            />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Remarks / Notes</mat-label>
+            <textarea matInput formControlName="notes" rows="2" placeholder="e.g. PO reference, terms"></textarea>
+          </mat-form-field>
+        </div>
+      </mat-card>
+
+      <!-- Financial Breakdown -->
+      <mat-card class="section-card totals-card">
+        <div class="card-title">Purchase Tax Invoice Summary</div>
+
+        <div class="summary-line">
+          <span>Gross Total:</span>
+          <span class="val">{{ summary().gross | inrCurrency }}</span>
+        </div>
+
+        <div class="summary-line text-discount">
+          <span>Trade Discount:</span>
+          <span class="val">-{{ summary().discount | inrCurrency }}</span>
+        </div>
+
+        <div class="summary-line">
+          <span>Taxable Value:</span>
+          <span class="val">{{ summary().taxable | inrCurrency }}</span>
+        </div>
+
+        <mat-divider></mat-divider>
+
+        @if (isIntraState()) {
+          <div class="summary-line tax-line">
+            <span>Input CGST:</span>
+            <span class="val">{{ summary().cgst | inrCurrency }}</span>
+          </div>
+          <div class="summary-line tax-line">
+            <span>Input SGST:</span>
+            <span class="val">{{ summary().sgst | inrCurrency }}</span>
+          </div>
+        } @else {
+          <div class="summary-line tax-line">
+            <span>Input IGST:</span>
+            <span class="val">{{ summary().igst | inrCurrency }}</span>
+          </div>
+        }
+
+        @if (summary().additionalCharges > 0) {
+          <div class="summary-line">
+            <span>Freight / Additional:</span>
+            <span class="val">+{{ summary().additionalCharges | inrCurrency }}</span>
+          </div>
+        }
+
+        <div class="summary-line">
+          <span>Round-off:</span>
+          <span class="val">{{ summary().roundOff | inrCurrency }}</span>
+        </div>
+
+        <mat-divider></mat-divider>
+
+        <div class="grand-total-banner">
+          <span>Total Payable:</span>
+          <span class="amount">{{ summary().grandTotal | inrCurrency }}</span>
+        </div>
+      </mat-card>
+    </div>
+  </form>
+</div>

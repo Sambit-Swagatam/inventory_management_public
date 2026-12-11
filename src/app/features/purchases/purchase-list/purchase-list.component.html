@@ -1,0 +1,265 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Purchase Invoices & Bills</h1>
+      <p>Track vendor inward bills, Input Tax Credit (ITC), and accounts payable</p>
+    </div>
+    <div>
+      <button mat-flat-button color="primary" routerLink="/purchases/create">
+        <mat-icon>add_shopping_cart</mat-icon>
+        New Purchase Bill
+      </button>
+    </div>
+  </div>
+
+  <!-- Filter Controls -->
+  <mat-card class="filter-card">
+    <div class="filter-row">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>Search Bills</mat-label>
+        <input matInput [formControl]="searchControl" placeholder="Search by Bill #, Vendor Bill #, Vendor Name..." />
+        <mat-icon matPrefix>search</mat-icon>
+      </mat-form-field>
+      <div class="filter-stats">
+        <span>Total Bills: <strong>{{ totalCount() }}</strong></span>
+      </div>
+    </div>
+  </mat-card>
+
+  <!-- Bills Table -->
+  <mat-card class="table-card">
+    @if (isLoading()) {
+      <div class="loading-state">
+        <mat-spinner diameter="40"></mat-spinner>
+        <p>Loading purchase invoices...</p>
+      </div>
+    } @else if (purchases().length === 0) {
+      <div class="empty-state">
+        <mat-icon>receipt_long</mat-icon>
+        <h3>No purchase bills found</h3>
+        <p>Record your first vendor purchase bill to inward stock and track payables.</p>
+        <button mat-stroked-button color="primary" routerLink="/purchases/create">
+          Create Purchase Bill
+        </button>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table mat-table [dataSource]="purchases()" class="bills-table">
+          <!-- Bill Number -->
+          <ng-container matColumnDef="billNumber">
+            <th mat-header-cell *matHeaderCellDef>Bill #</th>
+            <td mat-cell *matCellDef="let row">
+              <div class="bill-num-cell">
+                <strong>{{ row.billNumber }}</strong>
+                <small class="text-muted">Ref: {{ row.supplierInvoiceNumber }}</small>
+              </div>
+            </td>
+          </ng-container>
+
+          <!-- Vendor -->
+          <ng-container matColumnDef="supplier">
+            <th mat-header-cell *matHeaderCellDef>Supplier / Vendor</th>
+            <td mat-cell *matCellDef="let row">
+              <div class="vendor-cell">
+                <span class="font-bold">{{ row.supplierNameSnapshot }}</span>
+                @if (row.supplierGstinSnapshot) {
+                  <small class="text-muted">GSTIN: {{ row.supplierGstinSnapshot }}</small>
+                }
+              </div>
+            </td>
+          </ng-container>
+
+          <!-- Date -->
+          <ng-container matColumnDef="date">
+            <th mat-header-cell *matHeaderCellDef>Date</th>
+            <td mat-cell *matCellDef="let row">
+              <div>{{ row.purchaseDate | date:'mediumDate' }}</div>
+              <small class="text-muted">Due: {{ row.dueDate | date:'mediumDate' }}</small>
+            </td>
+          </ng-container>
+
+          <!-- Supply Type -->
+          <ng-container matColumnDef="supplyType">
+            <th mat-header-cell *matHeaderCellDef>Supply Type</th>
+            <td mat-cell *matCellDef="let row">
+              <span class="badge" [class.badge-intra]="row.supplyType === 'INTRA_STATE'" [class.badge-inter]="row.supplyType === 'INTER_STATE'">
+                {{ row.supplyType === 'INTRA_STATE' ? 'Intra (CGST+SGST)' : 'Inter (IGST)' }}
+              </span>
+            </td>
+          </ng-container>
+
+          <!-- Taxable & Tax -->
+          <ng-container matColumnDef="taxable">
+            <th mat-header-cell *matHeaderCellDef class="text-right">Taxable</th>
+            <td mat-cell *matCellDef="let row" class="text-right font-mono">
+              {{ row.totalTaxableAmount | inrCurrency }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="tax">
+            <th mat-header-cell *matHeaderCellDef class="text-right">GST ITC</th>
+            <td mat-cell *matCellDef="let row" class="text-right font-mono text-tax">
+              {{ row.totalTaxAmount | inrCurrency }}
+            </td>
+          </ng-container>
+
+          <!-- Grand Total -->
+          <ng-container matColumnDef="grandTotal">
+            <th mat-header-cell *matHeaderCellDef class="text-right">Grand Total</th>
+            <td mat-cell *matCellDef="let row" class="text-right font-mono font-bold">
+              {{ row.grandTotal | inrCurrency }}
+            </td>
+          </ng-container>
+
+          <!-- Outstanding -->
+          <ng-container matColumnDef="outstanding">
+            <th mat-header-cell *matHeaderCellDef class="text-right">Outstanding</th>
+            <td mat-cell *matCellDef="let row" class="text-right font-mono">
+              <span [class.text-danger]="+row.outstandingAmount > 0">
+                {{ row.outstandingAmount | inrCurrency }}
+              </span>
+            </td>
+          </ng-container>
+
+          <!-- Payment Status -->
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef class="text-center">Status</th>
+            <td mat-cell *matCellDef="let row" class="text-center">
+              <span
+                class="badge"
+                [class.badge-paid]="row.paymentStatus === 'PAID'"
+                [class.badge-unpaid]="row.paymentStatus === 'UNPAID'"
+                [class.badge-partial]="row.paymentStatus === 'PARTIALLY_PAID'"
+              >
+                {{ row.paymentStatus }}
+              </span>
+            </td>
+          </ng-container>
+
+          <!-- Actions -->
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef class="text-center">Actions</th>
+            <td mat-cell *matCellDef="let row" class="text-center">
+              <button mat-icon-button color="primary" (click)="viewBillDetails(row)" title="View Details">
+                <mat-icon>visibility</mat-icon>
+              </button>
+              <button mat-icon-button color="accent" routerLink="/payments" title="Record Payment">
+                <mat-icon>payment</mat-icon>
+              </button>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        </table>
+      </div>
+
+      <!-- Pagination Bar -->
+      <div class="pagination-bar">
+        <span class="page-info">Showing Page {{ page() }} of {{ totalPages() }}</span>
+        <div class="page-buttons">
+          <button mat-button [disabled]="page() <= 1" (click)="setPage(page() - 1)">
+            <mat-icon>chevron_left</mat-icon>
+            Previous
+          </button>
+          <button mat-button [disabled]="page() >= totalPages()" (click)="setPage(page() + 1)">
+            Next
+            <mat-icon>chevron_right</mat-icon>
+          </button>
+        </div>
+      </div>
+    }
+  </mat-card>
+
+  <!-- Bill Detail Drawer / Modal -->
+  @if (selectedBill()) {
+    <div class="drawer-backdrop" (click)="selectedBill.set(null)">
+      <div class="drawer-content" (click)="$event.stopPropagation()">
+        <div class="drawer-header">
+          <div>
+            <h2>Bill Details: {{ selectedBill()?.billNumber }}</h2>
+            <small class="text-muted">Vendor Invoice: {{ selectedBill()?.supplierInvoiceNumber }}</small>
+          </div>
+          <button mat-icon-button (click)="selectedBill.set(null)">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <div class="drawer-body">
+          <div class="info-grid">
+            <div>
+              <strong>Supplier:</strong>
+              <p>{{ selectedBill()?.supplierNameSnapshot }}</p>
+            </div>
+            <div>
+              <strong>GSTIN:</strong>
+              <p>{{ selectedBill()?.supplierGstinSnapshot || 'URP (Unregistered)' }}</p>
+            </div>
+            <div>
+              <strong>Purchase Date:</strong>
+              <p>{{ selectedBill()?.purchaseDate }}</p>
+            </div>
+            <div>
+              <strong>Due Date:</strong>
+              <p>{{ selectedBill()?.dueDate }}</p>
+            </div>
+            <div>
+              <strong>Supply Type:</strong>
+              <p>{{ selectedBill()?.supplyType }}</p>
+            </div>
+            <div>
+              <strong>Payment Status:</strong>
+              <p>{{ selectedBill()?.paymentStatus }}</p>
+            </div>
+          </div>
+
+          <mat-divider></mat-divider>
+
+          <h3>Line Items</h3>
+          @if (billLoading()) {
+            <div class="loading-state"><mat-spinner diameter="30"></mat-spinner></div>
+          } @else if (billItems().length === 0) {
+            <p class="text-muted">No items found</p>
+          } @else {
+            <table class="items-view-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>HSN</th>
+                  <th class="text-right">Qty</th>
+                  <th class="text-right">Rate</th>
+                  <th class="text-right">Taxable</th>
+                  <th class="text-right">GST Rate</th>
+                  <th class="text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (it of billItems(); track it.id) {
+                  <tr>
+                    <td>{{ it.productNameSnapshot }}</td>
+                    <td>{{ it.hsnCodeSnapshot }}</td>
+                    <td class="text-right">{{ it.quantity }} {{ it.unitNameSnapshot }}</td>
+                    <td class="text-right">{{ it.purchaseRate | inrCurrency }}</td>
+                    <td class="text-right">{{ it.taxableAmount | inrCurrency }}</td>
+                    <td class="text-right">{{ it.gstRate }}%</td>
+                    <td class="text-right font-bold">{{ it.totalAmount | inrCurrency }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          <mat-divider></mat-divider>
+
+          <div class="bill-summary-box">
+            <div class="row"><span>Taxable Value:</span> <span>{{ selectedBill()?.totalTaxableAmount | inrCurrency }}</span></div>
+            <div class="row"><span>GST Amount:</span> <span>{{ selectedBill()?.totalTaxAmount | inrCurrency }}</span></div>
+            <div class="row font-bold total-row"><span>Grand Total:</span> <span>{{ selectedBill()?.grandTotal | inrCurrency }}</span></div>
+            <div class="row"><span>Paid Amount:</span> <span>{{ selectedBill()?.paidAmount | inrCurrency }}</span></div>
+            <div class="row text-danger font-bold"><span>Outstanding Balance:</span> <span>{{ selectedBill()?.outstandingAmount | inrCurrency }}</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

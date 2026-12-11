@@ -1,0 +1,270 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Customer Management & Ledgers</h1>
+      <p>Customer accounts, GSTIN registration status, and accounts receivable balances</p>
+    </div>
+    <div class="header-actions">
+      <button mat-flat-button color="primary" (click)="openCreateModal()">
+        <mat-icon>person_add</mat-icon>
+        Add Customer
+      </button>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <mat-card class="filter-card">
+    <div class="filter-row">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>Search Customers</mat-label>
+        <input matInput [formControl]="searchControl" placeholder="Search by Name, GSTIN, Phone..." />
+        <mat-icon matPrefix>search</mat-icon>
+      </mat-form-field>
+      <div class="filter-stats">
+        <span>Total Customers: <strong>{{ totalCustomers() }}</strong></span>
+      </div>
+    </div>
+  </mat-card>
+
+  <!-- Customers Table -->
+  <mat-card class="content-card">
+    @if (isLoading()) {
+      <div class="loading-state"><mat-spinner diameter="40"></mat-spinner><p>Loading customers...</p></div>
+    } @else if (customers().length === 0) {
+      <div class="empty-state">
+        <mat-icon>people</mat-icon>
+        <h3>No customers found</h3>
+        <p>Add your first customer to start creating sales invoices.</p>
+        <button mat-stroked-button color="primary" (click)="openCreateModal()">Add Customer</button>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table mat-table [dataSource]="filteredCustomers()" class="customers-table">
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef>Customer Name</th>
+            <td mat-cell *matCellDef="let c">
+              <strong>{{ c.customerName }}</strong>
+              <div class="type-sub">{{ c.customerType }}</div>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="contact">
+            <th mat-header-cell *matHeaderCellDef>Contact Info</th>
+            <td mat-cell *matCellDef="let c">
+              <div>{{ c.mobile }}</div>
+              <div class="email-sub">{{ c.email || '-' }}</div>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="gstin">
+            <th mat-header-cell *matHeaderCellDef>GSTIN</th>
+            <td mat-cell *matCellDef="let c">
+              @if (c.gstin) {
+                <span class="badge badge-info">{{ c.gstin }}</span>
+              } @else {
+                <span class="badge badge-neutral">Unregistered</span>
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="location">
+            <th mat-header-cell *matHeaderCellDef>State / Location</th>
+            <td mat-cell *matCellDef="let c">{{ c.city }}, {{ c.stateName }} ({{ c.stateCode }})</td>
+          </ng-container>
+
+          <ng-container matColumnDef="balance">
+            <th mat-header-cell *matHeaderCellDef class="text-right">Outstanding Receivable</th>
+            <td mat-cell *matCellDef="let c" class="text-right font-mono font-bold">
+              <span [class.text-danger]="+c.currentBalance > 0">
+                {{ c.currentBalance | inrCurrency }}
+              </span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef class="text-center">Actions</th>
+            <td mat-cell *matCellDef="let c" class="text-center">
+              @if (authService.hasPermission('CUSTOMERS_MANAGE')) {
+                <button mat-icon-button color="primary" (click)="openEditModal(c)" title="Edit Customer">
+                  <mat-icon>edit</mat-icon>
+                </button>
+              }
+              @if (authService.hasPermission('PAYMENTS_VIEW')) {
+                <button mat-icon-button color="accent" (click)="viewLedger(c)" title="View Ledger Statement">
+                  <mat-icon>receipt_long</mat-icon>
+                </button>
+              }
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns;"></tr>
+        </table>
+      </div>
+    }
+  </mat-card>
+
+  <!-- Customer Form Modal (Create / Edit) -->
+  @if (showFormModal()) {
+    <div class="modal-backdrop" (click)="closeFormModal()">
+      <div class="modal-content" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h2>{{ editingCustomerId() ? 'Edit Customer' : 'Register New Customer' }}</h2>
+          <button mat-icon-button (click)="closeFormModal()"><mat-icon>close</mat-icon></button>
+        </div>
+
+        <form [formGroup]="customerForm" (ngSubmit)="onSubmit()">
+          <div class="form-grid">
+            <mat-form-field appearance="outline">
+              <mat-label>Customer / Business Name *</mat-label>
+              <input matInput formControlName="customerName" />
+              <mat-error>Name is required</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Customer Type *</mat-label>
+              <mat-select formControlName="customerType">
+                <mat-option value="BUSINESS">Registered Business (B2B)</mat-option>
+                <mat-option value="INDIVIDUAL">Individual Consumer (B2C)</mat-option>
+              </mat-select>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Mobile Number *</mat-label>
+              <input matInput formControlName="mobile" />
+              <mat-error>Mobile number is required</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Email Address</mat-label>
+              <input matInput formControlName="email" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>GSTIN (15 chars)</mat-label>
+              <input matInput formControlName="gstin" placeholder="e.g. 27ABCDE1234F1Z5" />
+              <mat-error>{{ customerForm.get('gstin')?.errors?.['serverError'] || 'GSTIN must be 15 alphanumeric characters' }}</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>State *</mat-label>
+              <mat-select formControlName="stateCode" (selectionChange)="onStateChange($event.value)">
+                @for (st of states(); track st.stateCode) {
+                  <mat-option [value]="st.stateCode">{{ st.stateCode }} - {{ st.stateName }}</mat-option>
+                }
+              </mat-select>
+              <mat-error>State is required</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>City *</mat-label>
+              <input matInput formControlName="city" />
+              <mat-error>{{ customerForm.get('city')?.errors?.['serverError'] || 'City is required' }}</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>PIN Code *</mat-label>
+              <input matInput formControlName="pincode" />
+              <mat-error>{{ customerForm.get('pincode')?.errors?.['serverError'] || 'PIN Code is required' }}</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline" class="col-span-2">
+              <mat-label>Billing Address</mat-label>
+              <textarea matInput formControlName="billingAddress" rows="2"></textarea>
+              @if (customerForm.get('billingAddress')?.errors?.['serverError']) {
+                <mat-error>{{ customerForm.get('billingAddress')?.errors?.['serverError'] }}</mat-error>
+              }
+            </mat-form-field>
+          </div>
+
+          <div class="modal-footer">
+            <button mat-button type="button" (click)="closeFormModal()">Cancel</button>
+            <button
+              mat-flat-button
+              color="primary"
+              type="submit"
+              [disabled]="customerForm.invalid || isSubmitting()"
+            >
+              @if (isSubmitting()) {
+                <mat-spinner diameter="18" class="inline-spinner"></mat-spinner>
+              } @else {
+                <mat-icon>check_circle</mat-icon>
+              }
+              {{ editingCustomerId() ? 'Update Customer' : 'Save Customer' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Customer Ledger Drawer -->
+  @if (selectedCustomerForLedger()) {
+    <div class="drawer-backdrop" (click)="selectedCustomerForLedger.set(null)">
+      <div class="drawer-content" (click)="$event.stopPropagation()">
+        <div class="drawer-header">
+          <div>
+            <h2>Customer Account Statement</h2>
+            <small class="text-muted">{{ selectedCustomerForLedger()?.customerName }}</small>
+          </div>
+          <button mat-icon-button (click)="selectedCustomerForLedger.set(null)"><mat-icon>close</mat-icon></button>
+        </div>
+
+        <div class="ledger-header-box">
+          <div>
+            <small>GSTIN:</small>
+            <strong>{{ selectedCustomerForLedger()?.gstin || 'Unregistered' }}</strong>
+          </div>
+          <div class="text-right">
+            <small>Current Outstanding:</small>
+            <div class="balance-badge">{{ selectedCustomerForLedger()?.currentBalance | inrCurrency }}</div>
+          </div>
+        </div>
+
+        <mat-divider></mat-divider>
+
+        <h3>Ledger Entries</h3>
+        @if (loadingLedger()) {
+          <div class="loading-state"><mat-spinner diameter="35"></mat-spinner></div>
+        } @else if (customerLedgerEntries().length === 0) {
+          <p class="text-muted text-center" style="padding: 2rem 0;">No ledger transactions found for this customer.</p>
+        } @else {
+          <div class="table-responsive">
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Voucher Type</th>
+                  <th>Voucher #</th>
+                  <th>Description</th>
+                  <th class="text-right">Debit (₹)</th>
+                  <th class="text-right">Credit (₹)</th>
+                  <th class="text-right">Balance (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of customerLedgerEntries(); track row.id) {
+                  <tr>
+                    <td>{{ row.transactionDate | date:'mediumDate' }}</td>
+                    <td><span class="badge badge-neutral">{{ row.voucherType }}</span></td>
+                    <td class="font-mono">{{ row.voucherNumber }}</td>
+                    <td>{{ row.description }}</td>
+                    <td class="text-right font-mono font-bold text-debit">
+                      {{ +row.debitAmount > 0 ? (row.debitAmount | inrCurrency) : '-' }}
+                    </td>
+                    <td class="text-right font-mono font-bold text-credit">
+                      {{ +row.creditAmount > 0 ? (row.creditAmount | inrCurrency) : '-' }}
+                    </td>
+                    <td class="text-right font-mono font-bold">
+                      {{ row.runningBalance | inrCurrency }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>

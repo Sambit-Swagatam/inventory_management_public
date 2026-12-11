@@ -1,0 +1,213 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>GST Credit Notes & Sales Returns</h1>
+      <p>Process customer returns, issue statutory GST credit notes & automatically restore warehouse inventory</p>
+    </div>
+    <div>
+      <button mat-flat-button color="primary" (click)="openReturnModal()">
+        <mat-icon>assignment_return</mat-icon>
+        Issue Sales Return & Credit Note
+      </button>
+    </div>
+  </div>
+
+  <!-- Credit Notes Table -->
+  <mat-card class="table-card">
+    @if (isLoading()) {
+      <div class="loading-state">
+        <mat-spinner diameter="40"></mat-spinner>
+        <p>Loading credit notes...</p>
+      </div>
+    } @else if (creditNotes().length === 0) {
+      <div class="empty-state">
+        <mat-icon>assignment_return</mat-icon>
+        <h3>No Credit Notes Issued</h3>
+        <p>Sales returns and credit notes issued against finalized invoices will appear here.</p>
+        <button mat-stroked-button color="primary" (click)="openReturnModal()">
+          Create Sales Return
+        </button>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table mat-table [dataSource]="creditNotes()" class="notes-table">
+          <!-- Note Number -->
+          <ng-container matColumnDef="noteNumber">
+            <th mat-header-cell *matHeaderCellDef>Credit Note #</th>
+            <td mat-cell *matCellDef="let row">
+              <div class="cell-stack">
+                <strong>{{ row.creditNoteNumber }}</strong>
+                <small class="text-muted">{{ row.creditNoteDate | date:'mediumDate' }}</small>
+              </div>
+            </td>
+          </ng-container>
+
+          <!-- Customer -->
+          <ng-container matColumnDef="customer">
+            <th mat-header-cell *matHeaderCellDef>Customer</th>
+            <td mat-cell *matCellDef="let row">
+              <div class="cell-stack">
+                <span class="font-bold">{{ row.customer?.customerName || 'N/A' }}</span>
+                @if (row.customer?.gstin) {
+                  <small class="text-muted">GSTIN: {{ row.customer.gstin }}</small>
+                }
+              </div>
+            </td>
+          </ng-container>
+
+          <!-- Original Invoice -->
+          <ng-container matColumnDef="invoice">
+            <th mat-header-cell *matHeaderCellDef>Original Invoice</th>
+            <td mat-cell *matCellDef="let row">
+              <span class="badge badge-invoice font-mono">
+                {{ row.salesInvoice?.invoiceNumber || '-' }}
+              </span>
+            </td>
+          </ng-container>
+
+          <!-- Reason -->
+          <ng-container matColumnDef="reason">
+            <th mat-header-cell *matHeaderCellDef>Reason</th>
+            <td mat-cell *matCellDef="let row">
+              <span class="badge badge-reason">{{ row.reasonCode }}</span>
+            </td>
+          </ng-container>
+
+          <!-- Taxable -->
+          <ng-container matColumnDef="taxable">
+            <th mat-header-cell *matHeaderCellDef class="text-right">Taxable</th>
+            <td mat-cell *matCellDef="let row" class="text-right font-mono">
+              {{ row.taxableAmount | inrCurrency }}
+            </td>
+          </ng-container>
+
+          <!-- Tax -->
+          <ng-container matColumnDef="tax">
+            <th mat-header-cell *matHeaderCellDef class="text-right">GST Reversed</th>
+            <td mat-cell *matCellDef="let row" class="text-right font-mono text-tax">
+              {{ (+row.cgstAmount + +row.sgstAmount + +row.igstAmount) | inrCurrency }}
+            </td>
+          </ng-container>
+
+          <!-- Total Credit -->
+          <ng-container matColumnDef="total">
+            <th mat-header-cell *matHeaderCellDef class="text-right">Total Credit (₹)</th>
+            <td mat-cell *matCellDef="let row" class="text-right font-mono font-bold text-success">
+              {{ row.totalAmount | inrCurrency }}
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        </table>
+      </div>
+    }
+  </mat-card>
+
+  <!-- Sales Return Creation Modal -->
+  @if (showReturnModal()) {
+    <div class="modal-backdrop" (click)="closeReturnModal()">
+      <div class="modal-content" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div>
+            <h2>Create Sales Return & Issue Credit Note</h2>
+            <p class="text-muted">Select an invoice, specify returning item quantities, and record reason</p>
+          </div>
+          <button mat-icon-button (click)="closeReturnModal()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+
+        <form [formGroup]="returnForm" (ngSubmit)="submitSalesReturn()">
+          <!-- Select Invoice -->
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Select Finalized Invoice *</mat-label>
+            <mat-select formControlName="salesInvoiceId" (selectionChange)="onInvoiceSelect($event.value)">
+              @for (inv of finalizedInvoices(); track inv.id) {
+                <mat-option [value]="inv.id">
+                  {{ inv.invoiceNumber }} — {{ inv.customerNameSnapshot }} (Total: {{ inv.grandTotal | inrCurrency }})
+                </mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          @if (loadingInvoice()) {
+            <div class="loading-state"><mat-spinner diameter="30"></mat-spinner></div>
+          } @else if (selectedInvoice()) {
+            <div class="invoice-summary-box">
+              <div><strong>Customer:</strong> {{ selectedInvoice()?.customerNameSnapshot }}</div>
+              <div><strong>Invoice Date:</strong> {{ selectedInvoice()?.invoiceDate }}</div>
+              <div><strong>Supply Type:</strong> {{ selectedInvoice()?.supplyType }}</div>
+            </div>
+
+            <!-- Return Reason -->
+            <mat-form-field appearance="outline" class="full-width">
+              <mat-label>Reason for Return *</mat-label>
+              <input matInput formControlName="reason" placeholder="e.g. Defective items received, wrong item" />
+              <mat-error>Reason is required</mat-error>
+            </mat-form-field>
+
+            <h3>Items Available for Return</h3>
+            <div class="table-responsive">
+              <table class="return-items-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th class="text-right">Invoiced Qty</th>
+                    <th class="text-right">Unit Price</th>
+                    <th class="text-right" style="width: 140px">Return Qty</th>
+                  </tr>
+                </thead>
+                <tbody formArrayName="items">
+                  @for (item of itemsArray.controls; track $index) {
+                    <tr [formGroupName]="$index">
+                      <td>
+                        <strong>{{ selectedInvoice()?.items?.[$index]?.productNameSnapshot }}</strong>
+                        <small class="text-muted block">SKU: {{ selectedInvoice()?.items?.[$index]?.skuSnapshot }}</small>
+                      </td>
+                      <td class="text-right font-mono font-bold">
+                        {{ selectedInvoice()?.items?.[$index]?.quantity }}
+                      </td>
+                      <td class="text-right font-mono">
+                        {{ selectedInvoice()?.items?.[$index]?.unitPrice | inrCurrency }}
+                      </td>
+                      <td>
+                        <mat-form-field appearance="outline" class="small-field">
+                          <input
+                            matInput
+                            type="number"
+                            min="0"
+                            [max]="+selectedInvoice()?.items?.[$index]?.quantity"
+                            step="any"
+                            formControlName="quantity"
+                          />
+                        </mat-form-field>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="modal-footer">
+              <button mat-button type="button" (click)="closeReturnModal()">Cancel</button>
+              <button
+                mat-flat-button
+                color="primary"
+                type="submit"
+                [disabled]="returnForm.invalid || isSubmittingReturn()"
+              >
+                @if (isSubmittingReturn()) {
+                  <mat-spinner diameter="18" class="inline-spinner"></mat-spinner>
+                } @else {
+                  <mat-icon>check_circle</mat-icon>
+                }
+                Issue Credit Note & Restock
+              </button>
+            </div>
+          }
+        </form>
+      </div>
+    </div>
+  }
+</div>

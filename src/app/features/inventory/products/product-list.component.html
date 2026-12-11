@@ -1,0 +1,378 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Product Catalog & Pricing Management</h1>
+      <p>Product master, inventory levels, and temporal price revision history</p>
+    </div>
+    <div class="actions">
+      @if (authService.hasPermission('INVENTORY_VIEW')) {
+        <button mat-stroked-button (click)="exportExcel()">
+          <mat-icon>file_download</mat-icon>
+          Export Excel
+        </button>
+      }
+      @if (authService.hasPermission('PRODUCTS_CREATE')) {
+        <button mat-stroked-button color="accent" (click)="openCategoryModal()">
+          <mat-icon>category</mat-icon>
+          New Category
+        </button>
+        <button mat-flat-button color="primary" (click)="openAddProductDialog()">
+          <mat-icon>add</mat-icon>
+          Add New Product
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Add / Edit Product Form Drawer / Card -->
+  @if (showProductForm()) {
+    <mat-card class="form-card">
+      <div class="form-header">
+        <h3>{{ editingProductId() ? 'Edit Product Details' : 'Add New Product to Catalog' }}</h3>
+        <button mat-icon-button (click)="showProductForm.set(false)">
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+      <form [formGroup]="productForm" (ngSubmit)="saveProduct()">
+        <div class="form-grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Product Name</mat-label>
+            <input matInput formControlName="name" placeholder="e.g. Dell UltraSharp 27 Monitor">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>SKU / Item Code</mat-label>
+            <input matInput formControlName="sku" placeholder="e.g. DELL-U2723QE">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Category</mat-label>
+            <mat-select formControlName="categoryId">
+              @for (cat of categories(); track cat.id) {
+                <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Measurement Unit (UOM)</mat-label>
+            <mat-select formControlName="unitId">
+              @for (u of units(); track u.id) {
+                <mat-option [value]="u.id">{{ u.name }} ({{ u.code }})</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>HSN Code</mat-label>
+            <input matInput formControlName="hsnCode" placeholder="e.g. 84713010">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>GST Rate</mat-label>
+            <mat-select formControlName="gstRate">
+              <mat-option [value]="0">0% (Nil / Exempt)</mat-option>
+              <mat-option [value]="5">5%</mat-option>
+              <mat-option [value]="12">12%</mat-option>
+              <mat-option [value]="18">18%</mat-option>
+              <mat-option [value]="28">28%</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Brand</mat-label>
+            <input matInput formControlName="brand" placeholder="e.g. Dell, Logitech">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Barcode</mat-label>
+            <input matInput formControlName="barcode" placeholder="e.g. 890123456789">
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Minimum Stock Alert Level</mat-label>
+            <input matInput type="number" formControlName="minStockLevel">
+          </mat-form-field>
+
+          @if (!editingProductId()) {
+            <mat-form-field appearance="outline">
+              <mat-label>Initial Opening Stock</mat-label>
+              <input matInput type="number" formControlName="initialStock">
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Initial Purchase Rate (₹)</mat-label>
+              <input matInput type="number" formControlName="initialPurchaseRate">
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Initial Selling Rate (₹)</mat-label>
+              <input matInput type="number" formControlName="initialSellingRate">
+            </mat-form-field>
+          }
+
+          <mat-form-field appearance="outline" class="col-span-2">
+            <mat-label>Description / Technical Specifications</mat-label>
+            <textarea matInput formControlName="description" rows="2"></textarea>
+          </mat-form-field>
+        </div>
+
+        <div class="form-actions">
+          <button mat-button type="button" (click)="showProductForm.set(false)">Cancel</button>
+          <button mat-flat-button color="primary" type="submit" [disabled]="productForm.invalid">
+            <mat-icon>check</mat-icon>
+            {{ editingProductId() ? 'Save Changes' : 'Create Product' }}
+          </button>
+        </div>
+      </form>
+    </mat-card>
+  }
+
+  <!-- Add Category Form Modal -->
+  @if (showCategoryForm()) {
+    <div class="modal-backdrop" (click)="closeCategoryModal()">
+      <div class="modal-content category-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h2>Add New Product Category</h2>
+          <button mat-icon-button type="button" (click)="closeCategoryModal()">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+        <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()">
+          <div class="category-form-fields">
+            <mat-form-field appearance="outline">
+              <mat-label>Category Name</mat-label>
+              <input matInput formControlName="name" placeholder="e.g. Computer Monitors">
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Description</mat-label>
+              <input matInput formControlName="description" placeholder="Optional notes">
+            </mat-form-field>
+          </div>
+          <div class="modal-footer">
+            <button mat-button type="button" (click)="closeCategoryModal()">Cancel</button>
+            <button mat-flat-button color="accent" type="submit" [disabled]="categoryForm.invalid">
+              Save Category
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Filters Strip -->
+  <mat-card class="filter-strip">
+    <div class="filter-row">
+      <mat-form-field appearance="outline" class="search-field">
+        <mat-label>Search by Name, SKU, Barcode, HSN</mat-label>
+        <input matInput #sInput (keyup.enter)="onSearch(sInput.value)">
+        <mat-icon matSuffix>search</mat-icon>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Category</mat-label>
+        <mat-select (selectionChange)="onCategoryFilter($event.value)">
+          <mat-option [value]="null">All Categories</mat-option>
+          @for (cat of categories(); track cat.id) {
+            <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>GST Rate</mat-label>
+        <mat-select (selectionChange)="onGstFilter($event.value)">
+          <mat-option [value]="null">All Rates</mat-option>
+          <mat-option [value]="0">0% (Nil / Exempt)</mat-option>
+          <mat-option [value]="5">5%</mat-option>
+          <mat-option [value]="12">12%</mat-option>
+          <mat-option [value]="18">18%</mat-option>
+          <mat-option [value]="28">28%</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </mat-card>
+
+  <!-- Products Table -->
+  <mat-card class="table-card">
+    @if (isLoading()) {
+      <div class="loading-box"><mat-spinner diameter="40"></mat-spinner></div>
+    } @else {
+      <table mat-table [dataSource]="products()">
+        <ng-container matColumnDef="sku">
+          <th mat-header-cell *matHeaderCellDef>SKU / Code</th>
+          <td mat-cell *matCellDef="let p"><strong>{{ p.sku }}</strong></td>
+        </ng-container>
+
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Product Name</th>
+          <td mat-cell *matCellDef="let p">
+            <div class="prod-desc-cell">
+              <span class="p-name">{{ p.name }}</span>
+              <span class="p-brand">{{ p.brand || '-' }}</span>
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="category">
+          <th mat-header-cell *matHeaderCellDef>Category</th>
+          <td mat-cell *matCellDef="let p">{{ p.category?.name }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="hsn">
+          <th mat-header-cell *matHeaderCellDef>HSN</th>
+          <td mat-cell *matCellDef="let p"><span class="hsn-pill">{{ p.hsnCode }}</span></td>
+        </ng-container>
+
+        <ng-container matColumnDef="gstRate">
+          <th mat-header-cell *matHeaderCellDef>GST %</th>
+          <td mat-cell *matCellDef="let p"><span class="badge badge-info">{{ p.gstRate }}%</span></td>
+        </ng-container>
+
+        <ng-container matColumnDef="stock">
+          <th mat-header-cell *matHeaderCellDef class="currency-cell">Current Stock</th>
+          <td mat-cell *matCellDef="let p" class="currency-cell">
+            <span [class.low-stock-alert]="p.currentStock <= p.minStockLevel">
+              {{ p.currentStock }} {{ p.unit?.code }}
+            </span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="sellingRate">
+          <th mat-header-cell *matHeaderCellDef class="currency-cell">Active Rate</th>
+          <td mat-cell *matCellDef="let p" class="currency-cell font-bold">
+            {{ getActivePrice(p)?.sellingRate | inrCurrency }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Pricing History</th>
+          <td mat-cell *matCellDef="let p">
+            <div class="row-actions">
+              @if (authService.hasPermission('PRODUCTS_EDIT')) {
+                <button mat-icon-button color="primary" (click)="openEditProduct(p)" title="Edit Product">
+                  <mat-icon>edit</mat-icon>
+                </button>
+              }
+              @if (authService.hasPermission('PRICING_VIEW_HISTORY')) {
+                <button mat-stroked-button color="primary" (click)="openPriceHistory(p)">
+                  <mat-icon>history_edu</mat-icon>
+                  Price History
+                </button>
+              }
+            </div>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="columns"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns;"></tr>
+      </table>
+    }
+  </mat-card>
+
+  <!-- Price History Modal / Drawer (Shown when a product is selected) -->
+  @if (selectedProduct(); as p) {
+    <mat-card class="history-card">
+      <div class="history-header">
+        <div>
+          <h3>Price Revisions & History: {{ p.name }} ({{ p.sku }})</h3>
+          <p>Historical prices are immutable. Each revision preserves past invoice rates.</p>
+        </div>
+        <div class="actions">
+          <button mat-flat-button color="accent" (click)="showNewRevisionForm.set(true)">
+            <mat-icon>add</mat-icon>
+            Revise Price
+          </button>
+          <button mat-icon-button (click)="selectedProduct.set(null)">
+            <mat-icon>close</mat-icon>
+          </button>
+        </div>
+      </div>
+
+      <!-- New Price Revision Form -->
+      @if (showNewRevisionForm()) {
+        <mat-card class="new-revision-box">
+          <h4>New Price Revision</h4>
+          <form [formGroup]="revisionForm" (ngSubmit)="submitPriceRevision(p.id)">
+            <div class="revision-inputs">
+              <mat-form-field appearance="outline">
+                <mat-label>Effective From</mat-label>
+                <input matInput type="date" formControlName="effectiveFrom">
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Purchase Rate (₹)</mat-label>
+                <input matInput type="number" formControlName="purchaseRate">
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Selling Rate (₹)</mat-label>
+                <input matInput type="number" formControlName="sellingRate">
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Reason for Price Revision</mat-label>
+                <input matInput formControlName="changeReason" placeholder="e.g. Vendor raw material cost increase">
+              </mat-form-field>
+            </div>
+            <div class="revision-actions">
+              <button mat-button type="button" (click)="showNewRevisionForm.set(false)">Cancel</button>
+              <button mat-flat-button color="primary" type="submit" [disabled]="revisionForm.invalid">
+                Apply Price Revision
+              </button>
+            </div>
+          </form>
+        </mat-card>
+      }
+
+      <!-- History Comparison Table -->
+      <table mat-table [dataSource]="priceComparison()">
+        <ng-container matColumnDef="effectiveFrom">
+          <th mat-header-cell *matHeaderCellDef>Effective Window</th>
+          <td mat-cell *matCellDef="let r">
+            <strong>{{ r.effectiveFrom | date:'dd-MMM-yyyy' }}</strong>
+            to
+            <span>{{ r.effectiveTo ? (r.effectiveTo | date:'dd-MMM-yyyy') : 'Present (Active)' }}</span>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="purchaseRate">
+          <th mat-header-cell *matHeaderCellDef class="currency-cell">Purchase Rate</th>
+          <td mat-cell *matCellDef="let r" class="currency-cell">
+            {{ r.purchaseRate | inrCurrency }}
+            @if (r.purchaseRatePercentageChange !== 0) {
+              <span class="diff-tag" [class.diff-up]="r.purchaseRatePercentageChange > 0">
+                ({{ r.purchaseRatePercentageChange > 0 ? '+' : '' }}{{ r.purchaseRatePercentageChange }}%)
+              </span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="sellingRate">
+          <th mat-header-cell *matHeaderCellDef class="currency-cell">Selling Rate</th>
+          <td mat-cell *matCellDef="let r" class="currency-cell font-bold">
+            {{ r.sellingRate | inrCurrency }}
+            @if (r.sellingRatePercentageChange !== 0) {
+              <span class="diff-tag" [class.diff-up]="r.sellingRatePercentageChange > 0">
+                ({{ r.sellingRatePercentageChange > 0 ? '+' : '' }}{{ r.sellingRatePercentageChange }}%)
+              </span>
+            }
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="reason">
+          <th mat-header-cell *matHeaderCellDef>Change Reason</th>
+          <td mat-cell *matCellDef="let r">{{ r.changeReason || '-' }}</td>
+        </ng-container>
+
+        <ng-container matColumnDef="changedBy">
+          <th mat-header-cell *matHeaderCellDef>Changed By</th>
+          <td mat-cell *matCellDef="let r">{{ r.changedBy }}</td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="['effectiveFrom', 'purchaseRate', 'sellingRate', 'reason', 'changedBy']"></tr>
+        <tr mat-row *matRowDef="let row; columns: ['effectiveFrom', 'purchaseRate', 'sellingRate', 'reason', 'changedBy'];"></tr>
+      </table>
+    </mat-card>
+  }
+</div>

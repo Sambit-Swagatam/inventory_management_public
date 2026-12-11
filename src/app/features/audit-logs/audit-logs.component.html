@@ -1,0 +1,108 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Security & Immutable Audit Logs</h1>
+      <p>System-wide tamper-evident audit trail of all financial, inventory, and master entity actions</p>
+    </div>
+    <div>
+      <button mat-stroked-button (click)="loadLogs()">
+        <mat-icon>refresh</mat-icon>
+        Refresh Log
+      </button>
+    </div>
+  </div>
+
+  <mat-card class="content-card">
+    @if (isLoading()) {
+      <div class="loading-state"><mat-spinner diameter="40"></mat-spinner><p>Loading audit trail...</p></div>
+    } @else if (logs().length === 0) {
+      <div class="empty-state">
+        <mat-icon>security</mat-icon>
+        <h3>No audit records recorded yet</h3>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table mat-table [dataSource]="logs()" class="audit-table">
+          <!-- Timestamp -->
+          <ng-container matColumnDef="timestamp">
+            <th mat-header-cell *matHeaderCellDef>Timestamp</th>
+            <td mat-cell *matCellDef="let log">
+              <div>{{ log.createdAt | date:'mediumDate' }}</div>
+              <small class="text-muted">{{ log.createdAt | date:'mediumTime' }}</small>
+            </td>
+          </ng-container>
+
+          <!-- Operator -->
+          <ng-container matColumnDef="user">
+            <th mat-header-cell *matHeaderCellDef>Operator / User</th>
+            <td mat-cell *matCellDef="let log">
+              <strong>{{ log.user?.fullName || 'System Automated' }}</strong>
+              @if (log.user?.username) {
+                <small class="text-muted block">&#64;{{ log.user.username }}</small>
+              }
+            </td>
+          </ng-container>
+
+          <!-- Action -->
+          <ng-container matColumnDef="action">
+            <th mat-header-cell *matHeaderCellDef class="text-center">Action</th>
+            <td mat-cell *matCellDef="let log" class="text-center">
+              <span
+                class="badge"
+                [class.badge-create]="log.action === 'CREATE'"
+                [class.badge-update]="log.action === 'UPDATE'"
+                [class.badge-delete]="log.action === 'DELETE' || log.action === 'CANCEL'"
+                [class.badge-login]="log.action === 'LOGIN'"
+              >
+                {{ log.action }}
+              </span>
+            </td>
+          </ng-container>
+
+          <!-- Entity -->
+          <ng-container matColumnDef="entity">
+            <th mat-header-cell *matHeaderCellDef>Entity Target</th>
+            <td mat-cell *matCellDef="let log">
+              <span class="font-mono font-bold">{{ log.entityName }}</span>
+              @if (log.entityId) {
+                <span class="text-muted"> #{{ log.entityId }}</span>
+              }
+            </td>
+          </ng-container>
+
+          <!-- Details / Changes -->
+          <ng-container matColumnDef="details">
+            <th mat-header-cell *matHeaderCellDef>Payload Summary</th>
+            <td mat-cell *matCellDef="let log" class="json-cell font-mono">
+              {{ formatChanges(log) }}
+            </td>
+          </ng-container>
+
+          <!-- IP Address -->
+          <ng-container matColumnDef="ip">
+            <th mat-header-cell *matHeaderCellDef>IP Address</th>
+            <td mat-cell *matCellDef="let log" class="font-mono text-muted">
+              {{ log.ipAddress || '127.0.0.1' }}
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns;"></tr>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div class="pagination-bar">
+        <span class="page-info">Page {{ page() }} (Showing latest 50 activities)</span>
+        <div class="page-buttons">
+          <button mat-button [disabled]="page() <= 1" (click)="setPage(page() - 1)">
+            <mat-icon>chevron_left</mat-icon> Prev
+          </button>
+          <button mat-button (click)="setPage(page() + 1)">
+            Next <mat-icon>chevron_right</mat-icon>
+          </button>
+        </div>
+      </div>
+    }
+  </mat-card>
+</div>

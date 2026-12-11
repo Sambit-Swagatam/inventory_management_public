@@ -1,0 +1,468 @@
+<div class="page-container">
+  <div class="page-header no-print">
+    <div>
+      <h1>Point of Sale (POS) & GST Invoice Generator</h1>
+      <p>
+        Real-time GST computation, inventory deduction & customer ledger
+        booking
+      </p>
+    </div>
+    <div class="header-actions">
+      <button mat-button color="warn" type="button" (click)="resetForm()">
+        <mat-icon>refresh</mat-icon>
+        Reset
+      </button>
+      <button
+        mat-stroked-button
+        color="primary"
+        type="button"
+        (click)="saveInvoice(false)"
+        [disabled]="invoiceForm.invalid || isSubmitting()"
+      >
+        <mat-icon>save</mat-icon>
+        Save as Draft
+      </button>
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        (click)="saveInvoice(true)"
+        [disabled]="invoiceForm.invalid || isSubmitting()"
+      >
+        <mat-icon>receipt_long</mat-icon>
+        Generate Invoice & Bill
+      </button>
+    </div>
+  </div>
+
+  <form [formGroup]="invoiceForm">
+    <!-- Invoice Header Card -->
+    <mat-card class="section-card header-card">
+      <div class="form-row-3">
+        <!-- Customer Dropdown -->
+        <mat-form-field appearance="outline">
+          <mat-label>Select Customer</mat-label>
+          <mat-select
+            formControlName="customerId"
+            (selectionChange)="onCustomerSelected($event.value)"
+          >
+            @for (cust of customers(); track cust.id) {
+              <mat-option [value]="cust.id">
+                {{ cust.customerName }}
+                {{ cust.gstin ? "(" + cust.gstin + ")" : "(Unregistered)" }}
+              </mat-option>
+            }
+          </mat-select>
+          <mat-icon matPrefix>person_search</mat-icon>
+        </mat-form-field>
+
+        <!-- Place of Supply -->
+        <mat-form-field appearance="outline">
+          <mat-label>Place of Supply (POS)</mat-label>
+          <mat-select
+            formControlName="placeOfSupplyStateCode"
+            (selectionChange)="onPlaceOfSupplyChanged($event.value)"
+          >
+            @for (st of states(); track st.stateCode) {
+              <mat-option [value]="st.stateCode">
+                {{ st.stateCode }} - {{ st.stateName }}
+              </mat-option>
+            }
+          </mat-select>
+          <mat-icon matPrefix>location_on</mat-icon>
+        </mat-form-field>
+
+        <!-- Invoice Classification -->
+        <mat-form-field appearance="outline">
+          <mat-label>Invoice Type</mat-label>
+          <mat-select formControlName="invoiceType">
+            <mat-option value="TAX_INVOICE"
+              >Tax Invoice (Standard GST)</mat-option
+            >
+            <mat-option value="BILL_OF_SUPPLY"
+              >Bill of Supply (Non-GST / Exempt)</mat-option
+            >
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="form-row-3">
+        <mat-form-field appearance="outline">
+          <mat-label>Invoice Date</mat-label>
+          <input
+            matInput
+            type="date"
+            formControlName="invoiceDate"
+            (change)="onDateChanged()"
+          />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Payment Due Date</mat-label>
+          <input matInput type="date" formControlName="dueDate" />
+        </mat-form-field>
+
+        <!-- Tax Supply Badge -->
+        <div class="tax-badge-container">
+          <span
+            class="tax-type-indicator"
+            [ngClass]="{
+              'intra-state': isIntraState(),
+              'inter-state':
+                !isIntraState() &&
+                invoiceForm.value.invoiceType !== 'BILL_OF_SUPPLY',
+              'non-gst': invoiceForm.value.invoiceType === 'BILL_OF_SUPPLY',
+            }"
+          >
+            @if (invoiceForm.value.invoiceType === "BILL_OF_SUPPLY") {
+              NON-GST / BILL OF SUPPLY
+            } @else if (isIntraState()) {
+              INTRA-STATE (CGST + SGST)
+            } @else {
+              INTER-STATE (IGST ONLY)
+            }
+          </span>
+        </div>
+      </div>
+    </mat-card>
+
+    <!-- Invoice Line Items Table (FormArray) -->
+    <mat-card class="section-card items-card">
+      <div class="items-header">
+        <h3>Invoice Line Items</h3>
+        <button
+          mat-stroked-button
+          color="accent"
+          type="button"
+          (click)="addItemRow()"
+        >
+          <mat-icon>add_shopping_cart</mat-icon>
+          Add Product Line
+        </button>
+      </div>
+
+      <div class="table-responsive">
+        <table class="items-table" formArrayName="items">
+          <thead>
+            <tr>
+              <th class="text-left" style="min-width: 240px;">
+                Product / Item
+              </th>
+              <th class="text-center" style="width: 90px;">HSN</th>
+              <th class="text-center" style="width: 75px;">Stock</th>
+              <th class="text-center" style="width: 85px;">Qty</th>
+              <th class="text-center" style="width: 65px;">Unit</th>
+              <th class="text-right" style="width: 120px;">
+                Unit Rate (₹)
+              </th>
+              <th class="text-center" style="width: 80px;">Disc %</th>
+              <th class="text-right" style="width: 110px;">Taxable (₹)</th>
+              <th class="text-center" style="width: 75px;">GST %</th>
+              <th class="text-right" style="width: 100px;">Tax (₹)</th>
+              <th class="text-right" style="width: 120px;">Total (₹)</th>
+              <th class="text-center" style="width: 48px;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (
+              item of itemsArray.controls;
+              track $index;
+              let i = $index
+            ) {
+              <tr [formGroupName]="i" class="item-row">
+                <!-- Product Selection -->
+                <td class="text-left">
+                  <mat-form-field
+                    appearance="outline"
+                    class="table-field full-width"
+                  >
+                    <mat-select
+                      formControlName="productId"
+                      (selectionChange)="onProductSelected(i, $event.value)"
+                    >
+                      @for (p of products(); track p.id) {
+                        <mat-option [value]="p.id">
+                          {{ p.name }} [{{ p.sku }}]
+                        </mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+                </td>
+
+                <!-- HSN -->
+                <td class="text-center">
+                  <span class="readonly-badge">{{
+                    item.value.hsnCode || "-"
+                  }}</span>
+                </td>
+
+                <!-- Current Stock -->
+                <td class="text-center">
+                  <span
+                    class="stock-pill"
+                    [ngClass]="{
+                      'low-stock': item.value.currentStock <= 5,
+                    }"
+                  >
+                    {{ item.value.currentStock || 0 }}
+                  </span>
+                </td>
+
+                <!-- Quantity -->
+                <td class="text-center">
+                  <mat-form-field
+                    appearance="outline"
+                    class="table-field small-field input-center"
+                  >
+                    <input
+                      matInput
+                      type="number"
+                      min="1"
+                      formControlName="quantity"
+                      (input)="recalculateTotals()"
+                    />
+                  </mat-form-field>
+                </td>
+
+                <!-- Unit -->
+                <td class="text-center">
+                  <span class="readonly-badge">{{
+                    item.value.unitName || "PCS"
+                  }}</span>
+                </td>
+
+                <!-- Unit Price (With Override capability) -->
+                <td class="text-right">
+                  <mat-form-field
+                    appearance="outline"
+                    class="table-field rate-field input-right"
+                  >
+                    <input
+                      matInput
+                      type="number"
+                      step="0.01"
+                      formControlName="unitPrice"
+                      (input)="onRateOverridden(i)"
+                    />
+                  </mat-form-field>
+                  @if (item.value.isRateOverridden) {
+                    <span class="override-tag">Overridden</span>
+                  }
+                </td>
+
+                <!-- Discount % -->
+                <td class="text-center">
+                  <mat-form-field
+                    appearance="outline"
+                    class="table-field small-field input-center"
+                  >
+                    <input
+                      matInput
+                      type="number"
+                      min="0"
+                      max="100"
+                      formControlName="discountPercentage"
+                      (input)="recalculateTotals()"
+                    />
+                  </mat-form-field>
+                </td>
+
+                <!-- Taxable Amount -->
+                <td class="currency-cell text-right">
+                  {{ computedLineTotals()[i]?.taxableAmount | inrCurrency }}
+                </td>
+
+                <!-- GST Rate -->
+                <td class="text-center">
+                  <span class="tax-rate-pill"
+                    >{{ item.value.gstRate || 0 }}%</span
+                  >
+                </td>
+
+                <!-- Tax Amount -->
+                <td class="currency-cell text-right">
+                  {{ computedLineTotals()[i]?.taxAmount | inrCurrency }}
+                </td>
+
+                <!-- Line Total -->
+                <td class="currency-cell font-bold text-right">
+                  {{ computedLineTotals()[i]?.totalAmount | inrCurrency }}
+                </td>
+
+                <!-- Remove Item -->
+                <td class="text-center">
+                  <button
+                    mat-icon-button
+                    color="warn"
+                    type="button"
+                    class="del-btn"
+                    (click)="removeItemRow(i)"
+                    [disabled]="itemsArray.length === 1"
+                  >
+                    <mat-icon>delete</mat-icon>
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </mat-card>
+
+    <!-- Invoice Summary & Grand Totals Panel -->
+    <div class="summary-grid">
+      <!-- Notes & Terms -->
+      <mat-card class="section-card notes-card">
+        <h3>Invoice Notes & Terms</h3>
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Customer Notes</mat-label>
+          <textarea
+            matInput
+            formControlName="notes"
+            rows="2"
+            placeholder="e.g. Thanks for your business!"
+          ></textarea>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Terms & Conditions</mat-label>
+          <textarea
+            matInput
+            formControlName="termsAndConditions"
+            rows="2"
+          ></textarea>
+        </mat-form-field>
+      </mat-card>
+
+      <!-- Computed Totals Banner (Signals Reactive Engine) -->
+      <mat-card class="section-card totals-card">
+        <h3>Invoice Financial Summary</h3>
+        <div class="summary-line">
+          <span>Gross Total:</span>
+          <span class="val">{{
+            invoiceSummary().grossTotal | inrCurrency
+          }}</span>
+        </div>
+        <div class="summary-line text-discount">
+          <span>Total Discount:</span>
+          <span class="val"
+            >-{{ invoiceSummary().totalDiscount | inrCurrency }}</span
+          >
+        </div>
+        <div class="summary-line">
+          <span>Taxable Value:</span>
+          <span class="val">{{
+            invoiceSummary().totalTaxable | inrCurrency
+          }}</span>
+        </div>
+
+        <mat-divider></mat-divider>
+
+        <!-- Tax Splits -->
+        @if (
+          isIntraState() &&
+          invoiceForm.value.invoiceType !== "BILL_OF_SUPPLY"
+        ) {
+          <div class="summary-line tax-line">
+            <span>Central GST (CGST):</span>
+            <span class="val">{{
+              invoiceSummary().totalCgst | inrCurrency
+            }}</span>
+          </div>
+          <div class="summary-line tax-line">
+            <span>State GST (SGST):</span>
+            <span class="val">{{
+              invoiceSummary().totalSgst | inrCurrency
+            }}</span>
+          </div>
+        } @else if (
+          !isIntraState() &&
+          invoiceForm.value.invoiceType !== "BILL_OF_SUPPLY"
+        ) {
+          <div class="summary-line tax-line">
+            <span>Integrated GST (IGST):</span>
+            <span class="val">{{
+              invoiceSummary().totalIgst | inrCurrency
+            }}</span>
+          </div>
+        } @else {
+          <div class="summary-line tax-line">
+            <span>GST Tax (Non-GST):</span>
+            <span class="val">₹0.00</span>
+          </div>
+        }
+
+        <div class="summary-line">
+          <span>Round-off:</span>
+          <span class="val">{{
+            invoiceSummary().roundOff | inrCurrency
+          }}</span>
+        </div>
+
+        <mat-divider></mat-divider>
+
+        <!-- Grand Total -->
+        <div class="grand-total-banner">
+          <span>Grand Total:</span>
+          <span class="amount">{{
+            invoiceSummary().grandTotal | inrCurrency
+          }}</span>
+        </div>
+      </mat-card>
+    </div>
+
+    <!-- Bottom Action Bar / Generate Bill Banner -->
+    <mat-card class="bottom-action-bar">
+      <div class="action-info">
+        <div class="info-title">Invoice Ready to Generate</div>
+        <div class="info-details">
+          <span><strong>Items:</strong> {{ itemsArray.length }}</span>
+          <span class="sep">•</span>
+          <span
+            ><strong>Taxable:</strong>
+            {{ invoiceSummary().totalTaxable | inrCurrency }}</span
+          >
+          <span class="sep">•</span>
+          <span
+            ><strong>Total Tax:</strong>
+            {{
+              invoiceSummary().totalCgst +
+                invoiceSummary().totalSgst +
+                invoiceSummary().totalIgst | inrCurrency
+            }}</span
+          >
+          <span class="sep">•</span>
+          <span class="total-highlight"
+            ><strong>Net Amount:</strong>
+            {{ invoiceSummary().grandTotal | inrCurrency }}</span
+          >
+        </div>
+      </div>
+      <div class="action-buttons">
+        <button mat-stroked-button type="button" (click)="resetForm()">
+          <mat-icon>refresh</mat-icon> Reset
+        </button>
+        <button
+          mat-stroked-button
+          color="primary"
+          type="button"
+          (click)="saveInvoice(false)"
+          [disabled]="invoiceForm.invalid || isSubmitting()"
+        >
+          <mat-icon>save</mat-icon> Save Draft
+        </button>
+        <button
+          mat-flat-button
+          color="primary"
+          class="btn-generate-main"
+          type="button"
+          (click)="saveInvoice(true)"
+          [disabled]="invoiceForm.invalid || isSubmitting()"
+        >
+          <mat-icon>receipt_long</mat-icon>
+          Generate Bill (A4 / Thermal Slip)
+        </button>
+      </div>
+    </mat-card>
+  </form>
+</div>

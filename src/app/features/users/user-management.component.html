@@ -1,0 +1,159 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>User Management & Access Control (RBAC)</h1>
+      <p>Manage system operators, assign departmental roles, and control permission boundaries</p>
+    </div>
+    <div>
+      <button mat-flat-button color="primary" (click)="openCreateModal()">
+        <mat-icon>person_add</mat-icon>
+        Add System User
+      </button>
+    </div>
+  </div>
+
+  <!-- Users Table -->
+  <mat-card class="content-card">
+    @if (isLoading()) {
+      <div class="loading-state"><mat-spinner diameter="40"></mat-spinner><p>Loading users...</p></div>
+    } @else {
+      <div class="table-responsive">
+        <table mat-table [dataSource]="users()" class="users-table">
+          <ng-container matColumnDef="user">
+            <th mat-header-cell *matHeaderCellDef>User / Operator</th>
+            <td mat-cell *matCellDef="let u">
+              <div class="user-cell">
+                <strong>{{ u.fullName }}</strong>
+                <small class="text-muted">&#64;{{ u.username }}</small>
+              </div>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="contact">
+            <th mat-header-cell *matHeaderCellDef>Contact Info</th>
+            <td mat-cell *matCellDef="let u">
+              <div>{{ u.email }}</div>
+              <small class="text-muted">{{ u.phone || 'No phone' }}</small>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="roles">
+            <th mat-header-cell *matHeaderCellDef>Assigned Roles</th>
+            <td mat-cell *matCellDef="let u">
+              <div class="roles-container">
+                @for (r of u.roles; track r.id) {
+                  <span class="badge badge-role">{{ r.name }}</span>
+                }
+              </div>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef class="text-center">Status</th>
+            <td mat-cell *matCellDef="let u" class="text-center">
+              <span class="badge" [class.badge-active]="u.isActive" [class.badge-inactive]="!u.isActive">
+                {{ u.isActive ? 'ACTIVE' : 'DEACTIVATED' }}
+              </span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef class="text-center">Actions</th>
+            <td mat-cell *matCellDef="let u" class="text-center">
+              <button mat-icon-button color="primary" (click)="openEditModal(u)" title="Edit User">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                [color]="u.isActive ? 'warn' : 'accent'"
+                (click)="toggleUserStatus(u)"
+                [title]="u.isActive ? 'Deactivate User' : 'Activate User'"
+              >
+                <mat-icon>{{ u.isActive ? 'block' : 'check_circle' }}</mat-icon>
+              </button>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns;"></tr>
+        </table>
+      </div>
+    }
+  </mat-card>
+
+  <!-- User Create / Edit Modal -->
+  @if (showModal()) {
+    <div class="modal-backdrop" (click)="closeModal()">
+      <div class="modal-content" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h2>{{ editingUser() ? 'Edit User' : 'Create New System User' }}</h2>
+          <button mat-icon-button (click)="closeModal()"><mat-icon>close</mat-icon></button>
+        </div>
+
+        <form [formGroup]="userForm" (ngSubmit)="submitUser()">
+          <div class="form-grid">
+            @if (!editingUser()) {
+              <mat-form-field appearance="outline">
+                <mat-label>Username *</mat-label>
+                <input matInput formControlName="username" placeholder="e.g. jdoe" />
+                <mat-error>Username is required</mat-error>
+              </mat-form-field>
+            }
+
+            <mat-form-field appearance="outline">
+              <mat-label>Full Name *</mat-label>
+              <input matInput formControlName="fullName" placeholder="e.g. John Doe" />
+              <mat-error>Full name is required</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Email Address *</mat-label>
+              <input matInput formControlName="email" type="email" placeholder="e.g. john@apex.in" />
+              <mat-error>Valid email is required</mat-error>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Phone Number</mat-label>
+              <input matInput formControlName="phone" placeholder="e.g. 9876543210" />
+            </mat-form-field>
+
+            @if (!editingUser()) {
+              <mat-form-field appearance="outline">
+                <mat-label>Password * (min 8 chars)</mat-label>
+                <input matInput formControlName="password" type="password" />
+                <mat-error>Min 8 characters required</mat-error>
+              </mat-form-field>
+            }
+
+            <mat-form-field appearance="outline" class="col-span-2">
+              <mat-label>Assigned Security Roles *</mat-label>
+              <mat-select formControlName="roleIds" multiple>
+                @for (r of roles(); track r.id) {
+                  <mat-option [value]="r.id">{{ r.name }} ({{ r.description || 'System Role' }})</mat-option>
+                }
+              </mat-select>
+              <mat-error>At least one role is required</mat-error>
+            </mat-form-field>
+          </div>
+
+          <div class="modal-footer">
+            <button mat-button type="button" (click)="closeModal()">Cancel</button>
+            <button
+              mat-flat-button
+              color="primary"
+              type="submit"
+              [disabled]="userForm.invalid || isSubmitting()"
+            >
+              @if (isSubmitting()) {
+                <mat-spinner diameter="18" class="inline-spinner"></mat-spinner>
+              } @else {
+                <mat-icon>check_circle</mat-icon>
+              }
+              {{ editingUser() ? 'Update User' : 'Save User' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

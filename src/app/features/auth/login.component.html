@@ -1,0 +1,49 @@
+<div class="login-wrapper">
+  <mat-card class="login-card">
+    <mat-card-header class="login-header">
+      <div class="brand-badge">
+        <mat-icon>receipt_long</mat-icon>
+      </div>
+      <mat-card-title>Apex ERP System</mat-card-title>
+      <mat-card-subtitle>Inventory Management & GST Billing</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Username or Email</mat-label>
+          <input matInput formControlName="usernameOrEmail" placeholder="admin or admin@apextechnologies.in" autocomplete="username">
+          <mat-icon matPrefix>person</mat-icon>
+          @if (loginForm.get('usernameOrEmail')?.hasError('required') && loginForm.get('usernameOrEmail')?.touched) {
+            <mat-error>Username or Email is required</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Password</mat-label>
+          <input matInput [type]="hidePassword() ? 'password' : 'text'" formControlName="password" autocomplete="current-password">
+          <mat-icon matPrefix>lock</mat-icon>
+          <button mat-icon-button matSuffix type="button" (click)="hidePassword.set(!hidePassword())" [attr.aria-label]="'Hide password'">
+            <mat-icon>{{ hidePassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          @if (loginForm.get('password')?.hasError('required') && loginForm.get('password')?.touched) {
+            <mat-error>Password is required</mat-error>
+          }
+        </mat-form-field>
+
+        <div class="default-creds-hint">
+          <span>Default Super Admin: <code>admin</code> / <code>Admin&#64;123456</code></span>
+        </div>
+
+        <button mat-flat-button color="primary" class="full-width submit-btn" type="submit" [disabled]="loginForm.invalid || isLoading()">
+          @if (isLoading()) {
+            <mat-spinner diameter="20" class="btn-spinner"></mat-spinner>
+            Authenticating...
+          } @else {
+            Sign In to Enterprise Workspace
+          }
+        </button>
+      </form>
+    </mat-card-content>
+  </mat-card>
+</div>

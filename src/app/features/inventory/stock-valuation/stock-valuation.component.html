@@ -1,0 +1,83 @@
+<div class="page-container">
+  <div class="page-header">
+    <div>
+      <h1>Inventory Valuation & Holding Summary</h1>
+      <p>Real-time valuation based on latest purchase rate and physical warehouse stock balances</p>
+    </div>
+  </div>
+
+  <!-- Metric KPI Cards -->
+  <div class="kpi-grid">
+    <mat-card class="kpi-card bg-primary-soft">
+      <div class="kpi-icon"><mat-icon>monetization_on</mat-icon></div>
+      <div class="kpi-data">
+        <span class="kpi-label">Total Inventory Valuation</span>
+        <span class="kpi-value font-mono">{{ totalValuation() | inrCurrency }}</span>
+      </div>
+    </mat-card>
+
+    <mat-card class="kpi-card bg-accent-soft">
+      <div class="kpi-icon"><mat-icon>inventory_2</mat-icon></div>
+      <div class="kpi-data">
+        <span class="kpi-label">Total Units in Stock</span>
+        <span class="kpi-value font-mono">{{ totalStockQty() }}</span>
+      </div>
+    </mat-card>
+
+    <mat-card class="kpi-card bg-warn-soft">
+      <div class="kpi-icon"><mat-icon>warning</mat-icon></div>
+      <div class="kpi-data">
+        <span class="kpi-label">Low / Out-of-Stock Items</span>
+        <span class="kpi-value">{{ lowStockCount() }}</span>
+      </div>
+    </mat-card>
+  </div>
+
+  <!-- Valuation Table -->
+  <mat-card class="table-card">
+    @if (isLoading()) {
+      <div class="loading-state">
+        <mat-spinner diameter="40"></mat-spinner>
+        <p>Computing inventory valuation...</p>
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table mat-table [dataSource]="items()" class="valuation-table">
+          <ng-container matColumnDef="sku">
+            <th mat-header-cell *matHeaderCellDef>SKU</th>
+            <td mat-cell *matCellDef="let row" class="font-mono font-bold">{{ row.sku }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="name">
+            <th mat-header-cell *matHeaderCellDef>Product Name</th>
+            <td mat-cell *matCellDef="let row">{{ row.name }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="stock">
+            <th mat-header-cell *matHeaderCellDef class="text-right">Current Stock</th>
+            <td mat-cell *matCellDef="let row" class="text-right font-mono font-bold" [class.text-danger]="+row.currentStock <= 0">
+              {{ row.currentStock }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="rate">
+            <th mat-header-cell *matHeaderCellDef class="text-right">Purchase Rate (₹)</th>
+            <td mat-cell *matCellDef="let row" class="text-right font-mono">
+              {{ row.latestPurchaseRate | inrCurrency }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="valuation">
+            <th mat-header-cell *matHeaderCellDef class="text-right">Holding Value (₹)</th>
+            <td mat-cell *matCellDef="let row" class="text-right font-mono font-bold text-success">
+              {{ row.valuation | inrCurrency }}
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+        </table>
+      </div>
+    }
+  </mat-card>
+</div>
